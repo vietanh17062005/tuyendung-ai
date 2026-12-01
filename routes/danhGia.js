@@ -122,16 +122,21 @@ async function duocPhanCong(req, id) {
 }
 function safeText(v, max = 5000) { return String(v ?? '').trim().slice(0, max); }
 function escapeHtml(v) { return String(v ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[c])); }
+function deXuatTheoDiem(diem) {
+  if (diem >= 8.5) return 'dat';
+  if (diem >= 7) return 'can_nhac';
+  return 'rot';
+}
 function taoEmailDeXuat(lich, suggestion) {
   const templates = {
-    dat: { subject: 'Thông báo kết quả tuyển dụng', label: 'Đạt vòng phỏng vấn', body: 'Chúng tôi vui mừng thông báo bạn đã đạt yêu cầu ở vòng phỏng vấn này. Bộ phận Tuyển dụng sẽ liên hệ để trao đổi về các bước tiếp theo.' },
-    rot: { subject: 'Thông báo kết quả tuyển dụng', label: 'Chưa phù hợp ở vòng này', body: 'Sau khi xem xét hồ sơ và kết quả phỏng vấn, rất tiếc chúng tôi chưa thể tiếp tục quy trình tuyển dụng với bạn ở thời điểm này. Chúng tôi trân trọng sự quan tâm của bạn và hy vọng sẽ có cơ hội hợp tác trong tương lai.' },
+    dat: { subject: 'Thông báo kết quả tuyển dụng', label: 'Đậu', body: 'Chúng tôi vui mừng thông báo bạn đã đạt yêu cầu phỏng vấn. Bộ phận Tuyển dụng sẽ liên hệ để trao đổi về các bước tiếp theo.' },
+    rot: { subject: 'Thông báo kết quả tuyển dụng', label: 'Không đạt', body: 'Sau khi xem xét hồ sơ và kết quả phỏng vấn, rất tiếc chúng tôi chưa thể tiếp tục quy trình tuyển dụng với bạn ở thời điểm này. Chúng tôi trân trọng sự quan tâm của bạn và hy vọng sẽ có cơ hội hợp tác trong tương lai.' },
     can_nhac: { subject: 'Thông báo cập nhật kết quả tuyển dụng', label: 'Đang được cân nhắc', body: 'Hồ sơ và kết quả phỏng vấn của bạn hiện đang được bộ phận Tuyển dụng xem xét thêm. Chúng tôi sẽ chủ động liên hệ với bạn ngay khi có cập nhật tiếp theo.' },
     vong_tiep: { subject: 'Thông báo kết quả tuyển dụng', label: 'Được đề xuất vào vòng tiếp theo', body: 'Chúng tôi vui mừng thông báo bạn được đề xuất tiếp tục quy trình tuyển dụng ở vòng tiếp theo. Bộ phận Tuyển dụng sẽ liên hệ để trao đổi thời gian và thông tin chi tiết.' }
   };
   const tpl = templates[suggestion]; if (!tpl) return null;
-  const campaign = safeText(lich.ten_dot_tuyen || 'Đợt tuyển dụng', 200), round = safeText(lich.vong_phong_van || 'Vòng phỏng vấn', 100), candidate = safeText(lich.ten_ung_vien || 'Ứng viên', 150);
-  const body = `Chào ${candidate},\n\nCảm ơn bạn đã quan tâm và ứng tuyển trong đợt tuyển dụng ${campaign}, đồng thời dành thời gian tham gia ${round}.\n\nKết quả hiện tại của bạn: ${tpl.label}.\n\n${tpl.body}\n\nChúng tôi chân thành cảm ơn sự quan tâm, thời gian và nỗ lực bạn đã dành cho quy trình tuyển dụng. Chúc bạn luôn thành công trong công việc và những cơ hội sắp tới.\n\nTrân trọng,\nBộ phận Tuyển dụng`;
+  const campaign = safeText(lich.ten_dot_tuyen || 'Đợt tuyển dụng', 200), candidate = safeText(lich.ten_ung_vien || 'Ứng viên', 150);
+  const body = `Chào ${candidate},\n\nCảm ơn bạn đã quan tâm và ứng tuyển trong đợt tuyển dụng ${campaign}, đồng thời dành thời gian tham gia buổi phỏng vấn.\n\nKết quả hiện tại của bạn: ${tpl.label}.\n\n${tpl.body}\n\nChúng tôi chân thành cảm ơn sự quan tâm, thời gian và nỗ lực bạn đã dành cho quy trình tuyển dụng. Chúc bạn luôn thành công trong công việc và những cơ hội sắp tới.\n\nTrân trọng,\nBộ phận Tuyển dụng`;
   return { subject: `${tpl.subject} – ${campaign}`, body, label: tpl.label };
 }
 
@@ -248,7 +253,7 @@ router.get('/', async (req, res) => {
         const normalizedTotal = Math.min(10, Math.max(0, Math.round((weighted / weights) * 100) / 100));
         const oldTotal = Number(row.diem_tong);
         row.diem_tong = normalizedTotal;
-        // Đồng bộ cả các feedback cũ đã được lưu bằng công thức trước đây.
+        // Preserve the saved recommendation: the interviewer may override the score-based default.
         if (!Number.isFinite(oldTotal) || Math.abs(oldTotal - normalizedTotal) > 0.001) {
           await db.query('UPDATE danh_gia_phong_van SET diem_tong=? WHERE id=?', [normalizedTotal, row.id]);
         }
@@ -279,7 +284,13 @@ router.post('/', async (req, res) => {
       weights += weight;
     }
     const total = weights ? Math.min(10, Math.max(0, Math.round(weighted / weights * 100) / 100)) : 0;
-    const suggestion = ['dat', 'can_nhac', 'rot', 'vong_tiep'].includes(req.body?.de_xuat) ? req.body.de_xuat : 'can_nhac';
+    const validSuggestions = ['dat', 'can_nhac', 'rot'];
+    const suggestion = req.body?.de_xuat === undefined
+      ? deXuatTheoDiem(total)
+      : String(req.body.de_xuat);
+    if (!validSuggestions.includes(suggestion)) {
+      return res.status(400).json({ message: 'Đề xuất phỏng vấn không hợp lệ.' });
+    }
     const comment = safeText(req.body?.nhan_xet, 5000); const uid = userId(req);
     await db.query(`INSERT INTO danh_gia_phong_van (phong_van_id,nguoi_danh_gia_id,diem_json,diem_tong,nhan_xet,de_xuat)
       VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE diem_json=VALUES(diem_json),diem_tong=VALUES(diem_tong),nhan_xet=VALUES(nhan_xet),de_xuat=VALUES(de_xuat),ngay_cap_nhat=CURRENT_TIMESTAMP`, [phongVanId, uid, JSON.stringify(detail), total, comment, suggestion]);
@@ -310,9 +321,10 @@ router.get('/:id/email-de-xuat', async (req, res) => {
     if (!(await duocPhanCong(req, id))) return res.status(403).json({ message: 'Bạn không được phân công vào lịch phỏng vấn này.' });
     const lich = await layLich(id); if (!lich) return res.status(404).json({ message: 'Không tìm thấy lịch phỏng vấn.' });
     if (!lich.email_ung_vien) return res.status(400).json({ message: 'Ứng viên chưa có email.' });
-    const [rows] = await db.query('SELECT de_xuat FROM danh_gia_phong_van WHERE phong_van_id=? ORDER BY ngay_cap_nhat DESC,id DESC LIMIT 1', [id]);
-    if (!rows.length) return res.status(400).json({ message: 'Vui lòng lưu đánh giá trước khi gửi mail.' });
-    const draft = taoEmailDeXuat(lich, rows[0].de_xuat); if (!draft) return res.status(400).json({ message: 'Đề xuất đánh giá chưa hợp lệ.' });
+    const [rows] = await db.query('SELECT AVG(diem_tong) AS diem_trung_binh,COUNT(*) AS so_feedback FROM danh_gia_phong_van WHERE phong_van_id=?', [id]);
+    if (!Number(rows[0]?.so_feedback)) return res.status(400).json({ message: 'Vui lòng lưu đánh giá trước khi gửi mail.' });
+    const average = Math.round(Number(rows[0].diem_trung_binh) * 100) / 100;
+    const draft = taoEmailDeXuat(lich, deXuatTheoDiem(average));
     res.json({ to: lich.email_ung_vien, ten_ung_vien: lich.ten_ung_vien, subject: draft.subject, body: draft.body, label: draft.label });
   } catch (e) { console.error('GET /api/danh-gia/:id/email-de-xuat', e); res.status(500).json({ message: e.message || 'Không tạo được bản nháp email.' }); }
 });
@@ -325,9 +337,10 @@ router.post('/:id/gui-email-de-xuat', async (req, res) => {
     if (!(await duocPhanCong(req, id))) return res.status(403).json({ message: 'Bạn không được phân công vào lịch phỏng vấn này.' });
     const lich = await layLich(id); if (!lich) return res.status(404).json({ message: 'Không tìm thấy lịch phỏng vấn.' });
     if (!lich.email_ung_vien) return res.status(400).json({ message: 'Ứng viên chưa có email.' });
-    const [rows] = await db.query('SELECT de_xuat FROM danh_gia_phong_van WHERE phong_van_id=? ORDER BY ngay_cap_nhat DESC,id DESC LIMIT 1', [id]);
-    if (!rows.length) return res.status(400).json({ message: 'Vui lòng lưu đánh giá trước khi gửi mail.' });
-    const draft = taoEmailDeXuat(lich, rows[0].de_xuat); if (!draft) return res.status(400).json({ message: 'Đề xuất đánh giá chưa hợp lệ.' });
+    const [rows] = await db.query('SELECT AVG(diem_tong) AS diem_trung_binh,COUNT(*) AS so_feedback FROM danh_gia_phong_van WHERE phong_van_id=?', [id]);
+    if (!Number(rows[0]?.so_feedback)) return res.status(400).json({ message: 'Vui lòng lưu đánh giá trước khi gửi mail.' });
+    const average = Math.round(Number(rows[0].diem_trung_binh) * 100) / 100;
+    const draft = taoEmailDeXuat(lich, deXuatTheoDiem(average));
     const subject = safeText(req.body?.subject || draft.subject, 250);
     const text = safeText(req.body?.body || draft.body, 12000);
     if (!subject || !text) return res.status(400).json({ message: 'Tiêu đề và nội dung email không được để trống.' });
@@ -360,10 +373,10 @@ router.get('/:id/email-ket-qua', async (req, res) => {
     if (!lich.email_ung_vien) return res.status(400).json({ message: 'Ứng viên chưa có email.' });
     const [rows] = await db.query('SELECT * FROM quyet_dinh_phong_van WHERE phong_van_id=? LIMIT 1', [id]); const decision = rows[0];
     if (!decision) return res.status(400).json({ message: 'Manager/Leader cần lưu quyết định cuối trước khi gửi email.' });
-    const labels = { dat: 'Đạt vòng phỏng vấn', can_nhac: 'Đang được cân nhắc', rot: 'Chưa phù hợp ở vòng này', vong_tiep: 'Được mời tiếp tục quy trình tuyển dụng ở vòng tiếp theo' };
-    const explanations = { dat: 'Chúng tôi vui mừng thông báo bạn đã đạt yêu cầu ở vòng phỏng vấn này. Bộ phận Tuyển dụng sẽ liên hệ để trao đổi về các bước tiếp theo.', can_nhac: 'Hồ sơ và kết quả phỏng vấn của bạn hiện đang được bộ phận Tuyển dụng xem xét thêm. Chúng tôi sẽ chủ động liên hệ với bạn ngay khi có cập nhật tiếp theo.', rot: 'Sau khi xem xét hồ sơ và kết quả phỏng vấn, rất tiếc chúng tôi chưa thể tiếp tục quy trình tuyển dụng với bạn ở thời điểm này. Chúng tôi trân trọng sự quan tâm của bạn và hy vọng sẽ có cơ hội hợp tác trong tương lai.', vong_tiep: 'Chúng tôi vui mừng thông báo bạn được đề xuất tiếp tục quy trình tuyển dụng ở vòng tiếp theo. Bộ phận Tuyển dụng sẽ liên hệ để trao đổi thời gian và thông tin chi tiết.' };
-    const campaign = safeText(lich.ten_dot_tuyen || 'Đợt tuyển dụng', 200), round = safeText(lich.vong_phong_van || 'Vòng phỏng vấn', 100), candidate = safeText(lich.ten_ung_vien || 'Ứng viên', 150), label = labels[decision.ket_qua] || decision.ket_qua, explanation = explanations[decision.ket_qua] || '';
-    const body = `Chào ${candidate},\n\nCảm ơn bạn đã quan tâm và ứng tuyển trong đợt tuyển dụng ${campaign}, đồng thời dành thời gian tham gia ${round}.\n\nKết quả hiện tại của bạn: ${label}.\n\n${explanation}\n\nChúng tôi chân thành cảm ơn sự quan tâm, thời gian và nỗ lực bạn đã dành cho quy trình tuyển dụng. Chúc bạn luôn thành công trong công việc và những cơ hội sắp tới.\n\nTrân trọng,\nBộ phận Tuyển dụng`;
+    const labels = { dat: 'Đậu', can_nhac: 'Đang được cân nhắc', rot: 'Không đạt', vong_tiep: 'Được đề xuất tiếp tục quy trình tuyển dụng' };
+    const explanations = { dat: 'Chúng tôi vui mừng thông báo bạn đã đạt yêu cầu phỏng vấn. Bộ phận Tuyển dụng sẽ liên hệ để trao đổi về các bước tiếp theo.', can_nhac: 'Hồ sơ và kết quả phỏng vấn của bạn hiện đang được bộ phận Tuyển dụng xem xét thêm. Chúng tôi sẽ chủ động liên hệ với bạn ngay khi có cập nhật tiếp theo.', rot: 'Sau khi xem xét hồ sơ và kết quả phỏng vấn, rất tiếc chúng tôi chưa thể tiếp tục quy trình tuyển dụng với bạn ở thời điểm này. Chúng tôi trân trọng sự quan tâm của bạn và hy vọng sẽ có cơ hội hợp tác trong tương lai.', vong_tiep: 'Chúng tôi vui mừng thông báo bạn được đề xuất tiếp tục quy trình tuyển dụng. Bộ phận Tuyển dụng sẽ liên hệ để trao đổi thông tin chi tiết.' };
+    const campaign = safeText(lich.ten_dot_tuyen || 'Đợt tuyển dụng', 200), candidate = safeText(lich.ten_ung_vien || 'Ứng viên', 150), label = labels[decision.ket_qua] || decision.ket_qua, explanation = explanations[decision.ket_qua] || '';
+    const body = `Chào ${candidate},\n\nCảm ơn bạn đã quan tâm và ứng tuyển trong đợt tuyển dụng ${campaign}, đồng thời dành thời gian tham gia buổi phỏng vấn.\n\nKết quả hiện tại của bạn: ${label}.\n\n${explanation}\n\nChúng tôi chân thành cảm ơn sự quan tâm, thời gian và nỗ lực bạn đã dành cho quy trình tuyển dụng. Chúc bạn luôn thành công trong công việc và những cơ hội sắp tới.\n\nTrân trọng,\nBộ phận Tuyển dụng`;
     res.json({ to: lich.email_ung_vien, ten_ung_vien: candidate, subject: `Thông báo kết quả tuyển dụng – ${campaign}`, body, label });
   } catch (e) { console.error('GET /api/danh-gia/:id/email-ket-qua', e); res.status(500).json({ message: e.message || 'Không tạo được bản nháp email.' }); }
 });
@@ -377,12 +390,12 @@ router.post('/:id/gui-ket-qua', async (req, res) => {
     if (!lich.email_ung_vien) return res.status(400).json({ message: 'Ứng viên chưa có email.' });
     const email = String(process.env.GMAIL_USER || '').trim(), pass = String(process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
     if (!email || !pass) throw new Error('Thiếu GMAIL_USER hoặc GMAIL_APP_PASSWORD trong file .env.');
-    const labels = { dat: 'Đạt vòng phỏng vấn', can_nhac: 'Đang được cân nhắc', rot: 'Chưa phù hợp ở vòng này', vong_tiep: 'Được mời tiếp tục quy trình tuyển dụng ở vòng tiếp theo' };
+    const labels = { dat: 'Đậu', can_nhac: 'Đang được cân nhắc', rot: 'Không đạt', vong_tiep: 'Được đề xuất tiếp tục quy trình tuyển dụng' };
     const label = labels[decision.ket_qua] || decision.ket_qua;
     const campaign = safeText(lich.ten_dot_tuyen || 'Đợt tuyển dụng', 200);
     const defaultSubject = `Thông báo kết quả tuyển dụng – ${campaign}`;
     const candidate = safeText(lich.ten_ung_vien || 'Ứng viên', 150);
-    const defaultBody = `Chào ${candidate},\n\nCảm ơn bạn đã quan tâm và ứng tuyển trong đợt tuyển dụng ${campaign}, đồng thời dành thời gian tham gia ${safeText(lich.vong_phong_van || 'Vòng phỏng vấn', 100)}.\n\nKết quả hiện tại của bạn: ${label}.\n\nTrân trọng,\nBộ phận Tuyển dụng`;
+    const defaultBody = `Chào ${candidate},\n\nCảm ơn bạn đã quan tâm và ứng tuyển trong đợt tuyển dụng ${campaign}, đồng thời dành thời gian tham gia buổi phỏng vấn.\n\nKết quả hiện tại của bạn: ${label}.\n\nTrân trọng,\nBộ phận Tuyển dụng`;
     const subject = safeText(req.body?.subject || defaultSubject, 250), text = safeText(req.body?.body || defaultBody, 12000);
     if (!subject || !text) return res.status(400).json({ message: 'Tiêu đề và nội dung email không được để trống.' });
     const html = `<div style="margin:0;background:#f4f6fa;padding:32px 12px;font-family:Arial,Helvetica,sans-serif;color:#243047"><div style="max-width:640px;margin:0 auto;background:#fff;border:1px solid #e3e8f0;border-radius:12px;overflow:hidden"><div style="background:#173b68;padding:24px 30px;color:#fff"><h2 style="margin:8px 0 0;font-size:22px">${escapeHtml(subject)}</h2></div><div style="padding:28px 30px;font-size:15px;line-height:1.75;white-space:pre-line">${escapeHtml(text)}</div><div style="padding:14px 30px;background:#f8fafc;border-top:1px solid #e8edf4;color:#718096;font-size:12px">Email thông báo kết quả tuyển dụng từ Bộ phận Tuyển dụng.</div></div></div>`;

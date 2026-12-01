@@ -80,27 +80,43 @@
 })();
 
 (function() {
-  const path = window.location.pathname.replace(/\/$/, '');
+  const menuChung = `
+    <div class="logo">
+      <div class="logo-icon">✦</div>
+      <div>
+        <div class="logo-title">Tuyển dụng thông minh</div>
+        <div class="logo-subtitle">Hệ thống quản lý nhân sự</div>
+      </div>
+    </div>
+    <nav class="menu-list">
+      <a href="/dashboard/" data-menu-path="/dashboard/"><span>▦</span>Tổng quan</a>
+      <a href="/dot-tuyen/" data-menu-path="/dot-tuyen/"><span>▤</span>Quản lý tuyển dụng</a>
+      <a href="/nguoi-dung/" data-menu-path="/nguoi-dung/"><span>♙</span>Quản lý tài khoản</a>
+    </nav>
+  `;
+  document.querySelectorAll('[data-shared-menu]').forEach(sidebar => {
+    sidebar.innerHTML = menuChung;
+  });
+
+  const path = window.location.pathname
+    .replace(/\/$/, '')
+    .replace(/^\/(login|dashboard|dot-tuyen|nguoi-dung)\/\1\.html$/, '/$1');
   document.querySelectorAll('[data-menu-path]').forEach(a => {
-    const target = a.getAttribute('data-menu-path');
+    const target = (a.getAttribute('data-menu-path') || '').replace(/\/$/, '');
     a.classList.toggle('active', path === target);
     if (path === target) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 
-  // Tạm thời ẩn các module chưa sử dụng theo yêu cầu; không xóa phần mã nguồn.
-  document.querySelectorAll('.menu-list a[data-menu-path]').forEach(link => {
-    const target = link.getAttribute('data-menu-path') || '';
-    if (/\/(ung-vien|cv|phong-van|danh-gia|quyet-dinh|thong-bao|nguoi-dung)\//.test(target)) link.style.display = 'none';
-  });
-
   const user = (() => { try { return JSON.parse(localStorage.getItem('nguoi_dung') || 'null'); } catch { return null; } })();
   const role = String(user?.vai_tro || user?.role || '').toLowerCase();
-  const userLink = document.querySelector('[data-menu-path="/nguoi-dung/nguoi-dung.html"]');
-  if (userLink && role && !['admin', 'quan_tri', 'quan_tri_vien', 'administrator'].includes(role)) userLink.style.display = 'none';
+  const userLink = document.querySelector('[data-menu-path="/nguoi-dung/"]');
+  const isAdmin = ['admin', 'quan_tri', 'quan_tri_vien', 'administrator'].includes(role);
+  if (userLink && !isAdmin) userLink.style.display = 'none';
+
 
   // Dashboard giữ nguyên cụm điều khiển gốc; các trang còn lại dùng đúng một cụm dùng chung.
-  if (path.includes('/login/')) return;
-  if (path === '/dashboard/dashboard.html') {
+  if (path === '/login' || path.includes('/login/')) return;
+  if (path === '/dashboard') {
     // Dashboard đã có chuông, Hỏi AI và menu tài khoản cùng các modal xử lý riêng.
     const params = new URLSearchParams(window.location.search);
     if (params.has('account')) {
@@ -109,6 +125,8 @@
     }
     return;
   }
+
+  if (document.querySelector('[data-shared-header]') && path !== '/nguoi-dung') return;
 
   const header = document.querySelector('.topbar, .top, header');
   if (!header) return;
@@ -166,7 +184,7 @@
 
   const ai = document.createElement('button');
   ai.type = 'button'; ai.className = 'shared-ai-btn'; ai.innerHTML = '<span aria-hidden="true">✦</span><span>Hỏi AI</span>';
-  ai.addEventListener('click', openAI); actions.appendChild(ai);
+  ai.addEventListener('click', openAI); actions.insertBefore(ai, bellWrap);
 
   const wrap = document.createElement('div');
   wrap.className = 'shared-account-wrap';
@@ -179,7 +197,7 @@
   document.addEventListener('click', () => { menu.hidden = true; toggle.setAttribute('aria-expanded', 'false'); notificationPanel.hidden = true; bell.setAttribute('aria-expanded', 'false'); });
   menu.querySelector('[data-account-action="info"]').addEventListener('click', () => { menu.hidden = true; moTaiKhoan('info'); });
   menu.querySelector('[data-account-action="password"]').addEventListener('click', () => { menu.hidden = true; moTaiKhoan('password'); });
-  wrap.querySelector('.shared-account-logout').addEventListener('click', () => { localStorage.removeItem('token'); localStorage.removeItem('nguoi_dung'); window.location.href = '/login/login.html'; });
+  wrap.querySelector('.shared-account-logout').addEventListener('click', () => { localStorage.removeItem('token'); localStorage.removeItem('nguoi_dung'); window.location.href = '/login/'; });
 
   if (!document.getElementById('sharedAccountModal')) createAccountModals();
   if (!document.getElementById('sharedAiOverlay')) createSharedAIModal();
@@ -248,7 +266,7 @@
     const token = localStorage.getItem('token');
     const response = await fetch(url, { ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(options.headers || {}) } });
     const data = await response.json().catch(() => ({}));
-    if (response.status === 401) { localStorage.removeItem('token'); localStorage.removeItem('nguoi_dung'); window.location.href = '/login/login.html'; throw new Error('Phiên đăng nhập đã hết hạn.'); }
+    if (response.status === 401) { localStorage.removeItem('token'); localStorage.removeItem('nguoi_dung'); window.location.href = '/login/'; throw new Error('Phiên đăng nhập đã hết hạn.'); }
     if (!response.ok) throw new Error(data.message || 'Không thể thực hiện yêu cầu.');
     return data;
   }

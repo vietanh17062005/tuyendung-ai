@@ -694,6 +694,25 @@ router.put("/:id", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async functi
       return res.status(404).json({ message: "Không tìm thấy lịch phỏng vấn." });
     }
 
+    if (String(old.trang_thai || "").toLowerCase() === "da_phong_van") {
+      return res.status(409).json({
+        message: "Không thể đổi ngày hẹn vì lịch phỏng vấn đã hoàn tất.",
+      });
+    }
+
+    const [feedbackTables] = await db.query("SHOW TABLES LIKE 'danh_gia_phong_van'");
+    if (feedbackTables.length) {
+      const [feedbackRows] = await db.query(
+        "SELECT 1 FROM danh_gia_phong_van WHERE phong_van_id = ? LIMIT 1",
+        [id],
+      );
+      if (feedbackRows.length) {
+        return res.status(409).json({
+          message: "Không thể đổi ngày hẹn vì lịch phỏng vấn đã có đánh giá.",
+        });
+      }
+    }
+
     const ungVienId = Number(req.body?.ung_vien_id ?? old.ung_vien_id);
     const dotTuyenId = Number(req.body?.dot_tuyen_id ?? old.dot_tuyen_id);
     const thoiGian = chuanHoaNgay(req.body?.thoi_gian || req.body?.bat_dau || old.thoi_gian);
@@ -866,6 +885,21 @@ router.patch("/:id/trang-thai", kiemTraDangNhap, async function(req, res) {
 
       if (!assigned.length) {
         return res.status(403).json({ message: "Bạn không được phân công lịch phỏng vấn này." });
+      }
+    }
+
+    if (trangThai === "huy") {
+      const [feedbackTables] = await db.query("SHOW TABLES LIKE 'danh_gia_phong_van'");
+      if (feedbackTables.length) {
+        const [feedbackRows] = await db.query(
+          "SELECT 1 FROM danh_gia_phong_van WHERE phong_van_id = ? LIMIT 1",
+          [id],
+        );
+        if (feedbackRows.length) {
+          return res.status(409).json({
+            message: "Không thể hủy lịch phỏng vấn vì đã có điểm đánh giá.",
+          });
+        }
       }
     }
 

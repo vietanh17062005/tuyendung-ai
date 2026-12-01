@@ -144,6 +144,21 @@ body {
   letter-spacing: -0.7px;
 }
 
+.account-page-header {
+  position: relative;
+  justify-content: space-between;
+  min-height: 90px;
+}
+
+.account-page-header > div:first-child {
+  width: auto;
+  text-align: left;
+}
+
+.account-page-header h1 {
+  text-align: left;
+}
+
 .thong-tin-admin {
   display: flex;
   align-items: center;
@@ -240,6 +255,7 @@ table {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
+  min-width: 1160px;
 }
 
 th {
@@ -249,7 +265,7 @@ th {
   color: #475569;
   font-size: 11px;
   font-weight: 700;
-  text-align: left;
+  text-align: center;
 }
 
 td {
@@ -268,13 +284,26 @@ tbody tr:hover {
   text-align: center;
 }
 
+.cot-ten-dang-nhap {
+  width: 27%;
+}
+
+.cot-ten {
+  width: 14%;
+}
+
+.cot-so-dien-thoai {
+  width: 14%;
+  text-align: center;
+}
+
 .cot-vai-tro {
-  width: 16%;
+  width: 10%;
   text-align: center;
 }
 
 .cot-trang-thai {
-  width: 15%;
+  width: 10%;
   text-align: center;
 }
 
@@ -292,6 +321,20 @@ tbody tr:hover {
 
 .email {
   color: #64748b;
+}
+
+.ten-dang-nhap {
+  min-width: 190px;
+  overflow-wrap: anywhere;
+}
+
+.account-row {
+  cursor: pointer;
+}
+
+.account-row:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
 }
 
 /* Badge */
@@ -345,12 +388,14 @@ tbody tr:hover {
 /* Buttons */
 
 .btn-sua,
-.btn-khoa {
+.btn-khoa,
+.btn-xoa {
   padding: 7px 10px;
   border-radius: 6px;
   border: none;
   font-size: 11px;
   cursor: pointer;
+  margin: 2px;
 }
 
 .btn-sua {
@@ -375,6 +420,15 @@ tbody tr:hover {
 .btn-mo {
   background: #ecfdf5;
   color: #15803d;
+}
+
+.btn-xoa {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.btn-xoa:hover {
+  background: #fee2e2;
 }
 
 /* Empty */
@@ -450,6 +504,10 @@ tbody tr:hover {
   padding: 24px;
 }
 
+#formNguoiDung[hidden] {
+  display: none;
+}
+
 .form-group {
   margin-bottom: 17px;
 }
@@ -479,6 +537,27 @@ tbody tr:hover {
 .form-group select:focus {
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.form-group input:disabled,
+.form-group select:disabled {
+  color: #334155;
+  background: white;
+  opacity: 1;
+  cursor: default;
+}
+
+#formNguoiDung.che-do-xem select:disabled {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 12px;
+  background-image: none;
+  cursor: default;
+}
+
+#formNguoiDung.che-do-xem select:disabled::-ms-expand {
+  display: none;
 }
 
 .form-group small {
@@ -517,6 +596,10 @@ tbody tr:hover {
   justify-content: flex-end;
   gap: 8px;
   padding-top: 8px;
+}
+
+.modal-footer button[hidden] {
+  display: none;
 }
 
 .btn-huy,
@@ -592,8 +675,12 @@ tbody tr:hover {
     align-items: flex-start;
   }
 
-  .thong-tin-admin {
-    display: none;
+  .account-page-header {
+    align-items: flex-start;
+    justify-content: space-between;
+    padding-bottom: 0;
+    margin-right: -16px !important;
+    margin-left: -16px !important;
   }
 
   .thanh-cong-cu {
@@ -611,5 +698,13 @@ tbody tr:hover {
 
   .form-row {
     grid-template-columns: 1fr;
+  }
+
+}
+
+@media (max-width: 480px) {
+  .account-page-header {
+    margin-right: -12px !important;
+    margin-left: -12px !important;
   }
 }

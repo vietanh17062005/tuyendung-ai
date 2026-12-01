@@ -126,7 +126,7 @@ formDangNhap.addEventListener("submit", async function(event) {
 
     /* Chuyển Dashboard */
 
-    window.location.href = "/dashboard/dashboard.html";
+    window.location.href = "/dashboard/";
   } catch (error) {
     console.error(error);
 

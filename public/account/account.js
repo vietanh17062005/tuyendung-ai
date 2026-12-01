@@ -2,7 +2,7 @@ const token = localStorage.getItem("token"); // Lấy token đăng nhập
 const nguoiDungJSON = localStorage.getItem("nguoi_dung"); // Lấy thông tin người dùng
 
 if (!token || !nguoiDungJSON) {
-  window.location.href = "/login/login.html";
+  window.location.href = "/login/";
 }
 
 let nguoiDung;
@@ -13,14 +13,14 @@ try {
   localStorage.removeItem("token");
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/login/login.html";
+  window.location.href = "/login/";
 }
 
 if (!nguoiDung) {
   localStorage.removeItem("token");
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/login/login.html";
+  window.location.href = "/login/";
 }
 
 document.addEventListener("DOMContentLoaded", function() {
@@ -630,5 +630,5 @@ function dangXuat() {
   localStorage.removeItem("nguoi_dung");
 
   window.location.href =
-    "/login/login.html";
+    "/login/";
 }

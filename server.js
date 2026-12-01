@@ -32,6 +32,8 @@ const quyetDinhRoutes = require("./routes/quyetDinh");
 
 const thongBaoRoutes = require("./routes/thongBao");
 
+const nguoiDungRoutes = require("./routes/nguoiDung");
+
 const {
 
   kiemTraDangNhap,
@@ -95,6 +97,8 @@ app.use("/api/danh-gia", danhGiaRoutes);
 app.use("/api/quyet-dinh", quyetDinhRoutes);
 
 app.use("/api/thong-bao", thongBaoRoutes);
+
+app.use("/api/nguoi-dung", nguoiDungRoutes);
 
 function layThongBaoLoi(error) {
 
@@ -294,6 +298,23 @@ app.get("/", function(req, res) {
 
   );
 
+});
+
+const trangHTML = {
+  "/login/": "login/login.html",
+  "/dashboard/": "dashboard/dashboard.html",
+  "/dot-tuyen/": "dot-tuyen/dot-tuyen.html",
+  "/nguoi-dung/": "nguoi-dung/nguoi-dung.html",
+};
+
+Object.entries(trangHTML).forEach(function([route, file]) {
+  app.get(route, function(req, res) {
+    res.sendFile(path.join(__dirname, "public", file));
+  });
+});
+
+app.get("/danh-gia/", function(req, res) {
+  res.redirect("/dot-tuyen/");
 });
 
 app.get("/api/test-db", async function(req, res) {

@@ -1,0 +1,141 @@
+@media (max-width: 750px) {
+  body {
+    font-size: 14px;
+  }
+
+  .noi-dung,
+  .app,
+  .main-content {
+    min-width: 0;
+    padding: 16px !important;
+  }
+
+  .khung {
+    flex-direction: column;
+  }
+
+  .noi-dung,
+  .app,
+  .main-content,
+  .bang-container,
+  .table-container,
+  .table-wrap,
+  .table-scroll {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  img,
+  video,
+  canvas,
+  iframe {
+    max-width: 100%;
+  }
+
+  img,
+  video {
+    height: auto;
+  }
+
+  .topbar,
+  .top,
+  .toolbar,
+  .thanh-cong-cu {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .noi-dung h1,
+  .app h1,
+  .main-content h1 {
+    font-size: clamp(20px, 5vw, 24px);
+    line-height: 1.25;
+  }
+
+  .noi-dung h2,
+  .app h2,
+  .main-content h2 {
+    font-size: clamp(16px, 4vw, 20px);
+    line-height: 1.3;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-size: 14px;
+  }
+
+  .menu .menu-list,
+  .dashboard-sidebar .menu-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+
+  .menu .menu-list a,
+  .dashboard-sidebar .menu-list a {
+    flex: 0 0 auto;
+    font-size: 12px !important;
+  }
+
+  .table-container,
+  .bang-container,
+  .table-wrap,
+  .table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    min-width: 680px;
+  }
+
+  .topbar,
+  .top,
+  .actions,
+  .toolbar,
+  .thanh-cong-cu {
+    gap: 10px;
+  }
+
+  .modal-box,
+  .modal-card {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+
+  .dashboard-dot-frame-wrap {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+  }
+}
+
+@media (max-width: 480px) {
+  .noi-dung,
+  .app,
+  .main-content {
+    padding: 12px !important;
+  }
+
+  .loi-chao h2,
+  .section-title,
+  .title {
+    font-size: 19px;
+  }
+
+  .modal,
+  .modal-overlay {
+    padding: 10px !important;
+  }
+
+  .modal-box,
+  .modal-card {
+    padding: 16px;
+    border-radius: 12px;
+  }
+}

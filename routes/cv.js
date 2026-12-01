@@ -663,6 +663,8 @@ router.get(
       ]);
       const assignmentColumn = await layCotNguoiPhongVan();
       const interviewColumns = await layCotBang("phong_van");
+      const [feedbackTables] = await db.query("SHOW TABLES LIKE 'danh_gia_phong_van'");
+      const hasFeedbackTable = feedbackTables.length > 0;
       await db.query(`CREATE TABLE IF NOT EXISTS phong_van_nguoi_tham_gia (
                 phong_van_id INT NOT NULL,
                 nguoi_dung_id INT NOT NULL,
@@ -738,7 +740,10 @@ router.get(
           ? `EXISTS (SELECT 1 FROM phong_van pv WHERE pv.ung_vien_id = uv.id AND COALESCE(pv.trang_thai, '') <> 'huy')`
           : `EXISTS (SELECT 1 FROM phong_van pv WHERE pv.ung_vien_id = uv.id`} AS co_lich_phong_van,
                     ${(interviewColumns.has("id") ? `(SELECT pv.id FROM phong_van pv WHERE pv.ung_vien_id = uv.id${interviewColumns.has("trang_thai") ? " AND COALESCE(pv.trang_thai, '') <> 'huy'" : ""} ORDER BY pv.id DESC LIMIT 1)` : "NULL")} AS phong_van_id,
-                    ${(interviewColumns.has("trang_thai") ? `(SELECT pv.trang_thai FROM phong_van pv WHERE pv.ung_vien_id = uv.id ORDER BY pv.id DESC LIMIT 1)` : "NULL")} AS trang_thai_lich_phong_van,
+                    ${(interviewColumns.has("trang_thai") ? `(SELECT pv.trang_thai FROM phong_van pv WHERE pv.ung_vien_id = uv.id AND COALESCE(pv.trang_thai, '') <> 'huy' ORDER BY pv.id DESC LIMIT 1)` : "NULL")} AS trang_thai_lich_phong_van,
+                    ${hasFeedbackTable && interviewColumns.has("id") && interviewColumns.has("trang_thai")
+          ? `EXISTS (SELECT 1 FROM danh_gia_phong_van dg WHERE dg.phong_van_id = (SELECT pv.id FROM phong_van pv WHERE pv.ung_vien_id = uv.id AND COALESCE(pv.trang_thai, '') <> 'huy' ORDER BY pv.id DESC LIMIT 1))`
+          : "0"} AS co_danh_gia_phong_van,
                     ${interviewTimeColumn ? `(SELECT pv.${interviewTimeColumn} FROM phong_van pv WHERE pv.ung_vien_id = uv.id${interviewColumns.has("trang_thai") ? " AND COALESCE(pv.trang_thai, '') <> 'huy'" : ""} ORDER BY pv.id DESC LIMIT 1)` : "NULL"} AS thoi_gian_phong_van,
                     EXISTS (SELECT 1 FROM phong_van pvx INNER JOIN phong_van_nguoi_tham_gia pvt ON pvt.phong_van_id = pvx.id WHERE pvx.ung_vien_id = uv.id AND pvt.nguoi_dung_id = ${Number(req.nguoiDung?.id) || 0})${assignmentColumn ? ` OR EXISTS (SELECT 1 FROM phong_van pvy WHERE pvy.ung_vien_id = uv.id AND pvy.${assignmentColumn} = ${Number(req.nguoiDung?.id) || 0})` : ""} AS duoc_phan_cong
                     ${scoreSelect},

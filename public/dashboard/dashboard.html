@@ -9,33 +9,23 @@
   <title>Tổng quan tuyển dụng</title>
 
   <link rel="stylesheet" href="/dashboard/dashboard.css?v=20261020-recruitment-names1" />
-<link rel="stylesheet" href="/menu-dong-bo.css?v=20261020-loading-buttons">
+<link rel="stylesheet" href="/shared/menu.css">
+  <link rel="stylesheet" href="/shared/mobile.css">
+  <link rel="stylesheet" href="/shared/header.css">
 </head>
 
 <body>
   <div class="khung">
     <!-- SIDEBAR -->
 
-    <aside class="menu">
-      <div class="logo">
-        <div class="logo-icon">✦</div>
-
-        <div>
-          <div class="logo-title">Tuyển dụng thông minh</div>
-
-          <div class="logo-subtitle">Hệ thống quản lý nhân sự</div>
-        </div>
-      </div>
-
-      <nav class="menu-list"><a href="/dashboard/dashboard.html" data-menu-path="/dashboard/dashboard.html"><span>▦</span>Tổng quan</a><a href="/dot-tuyen/dot-tuyen.html" data-menu-path="/dot-tuyen/dot-tuyen.html"><span>▤</span>Quản lý tuyển dụng</a><a href="/ung-vien/ung-vien.html" data-menu-path="/ung-vien/ung-vien.html"><span>♙</span>Ứng viên</a><a href="/cv/cv.html" data-menu-path="/cv/cv.html"><span>▣</span>Hồ sơ CV</a><a href="/phong-van/phong-van.html" data-menu-path="/phong-van/phong-van.html"><span>◷</span>Phỏng vấn</a><a href="/danh-gia/danh-gia.html" data-menu-path="/danh-gia/danh-gia.html"><span>☷</span>Đánh giá</a><a href="/quyet-dinh/quyet-dinh.html" data-menu-path="/quyet-dinh/quyet-dinh.html"><span>✓</span>Quyết định tuyển dụng</a><a href="/thong-bao/thong-bao.html" data-menu-path="/thong-bao/thong-bao.html"><span>♧</span>Thông báo</a><a href="/nguoi-dung/nguoi-dung.html" data-menu-path="/nguoi-dung/nguoi-dung.html"><span>♙</span>Người dùng</a></nav>
-    </aside>
+    <aside class="menu" data-shared-menu></aside>
 
     <!-- NỘI DUNG -->
 
     <main class="noi-dung">
       <!-- TOPBAR -->
 
-      <header class="topbar">
+      <header class="topbar" data-shared-header>
         <div>
           <p class="tieu-de-nho">TỔNG QUAN HỆ THỐNG</p>
           <h1>Tổng quan</h1>
@@ -150,7 +140,7 @@
               <h2>Lịch phỏng vấn sắp tới</h2>
               <p>Những lịch đã lên kế hoạch</p>
             </div>
-            <a href="/cv/cv.html">Mở mục CV</a>
+            <a href="/dot-tuyen/">Mở đợt tuyển dụng</a>
           </div>
           <div id="danhSachPhongVan" class="danh-sach-phong-van"></div>
         </div>
@@ -162,7 +152,7 @@
             <h2>CV mới nhất</h2>
             <p>Các hồ sơ vừa được thêm vào hệ thống</p>
           </div>
-          <a href="/cv/cv.html">Xem tất cả CV</a>
+          <a href="/dot-tuyen/">Xem trong đợt tuyển dụng</a>
         </div>
         <div id="danhSachUngVienMoi" class="danh-sach-ung-vien-moi"></div>
       </section>
@@ -288,7 +278,8 @@
   </div>
 
   <script src="/dashboard/dashboard.js?v=20261020-recruitment-names1"></script>
-<script src="/menu-dong-bo.js?v=20261020-loading-buttons"></script>
-</body>
+<script src="/shared/menu.js"></script>
+  <script src="/shared/header.js"></script>
+  </body>
 
 </html>

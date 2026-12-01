@@ -4,29 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>Người dùng</title>
+    <title>Quản lý tài khoản</title>
 
     <link rel="stylesheet" href="/nguoi-dung/nguoi-dung.css" />
-  <link rel="stylesheet" href="/menu-dong-bo.css?v=20261020-loading-buttons">
+    <link rel="stylesheet" href="/shared/menu.css">
+  <link rel="stylesheet" href="/shared/mobile.css">
+  <link rel="stylesheet" href="/shared/header.css">
 </head>
 
   <body>
     <div class="khung">
-      <aside class="menu"><div class="logo"><div class="logo-icon">✦</div><div><div class="logo-title">Tuyển dụng thông minh</div><div class="logo-subtitle">Hệ thống quản lý nhân sự</div></div></div><nav class="menu-list"><a href="/dashboard/dashboard.html" data-menu-path="/dashboard/dashboard.html"><span>▦</span>Tổng quan</a><a href="/dot-tuyen/dot-tuyen.html" data-menu-path="/dot-tuyen/dot-tuyen.html"><span>▤</span>Quản lý tuyển dụng</a><a href="/ung-vien/ung-vien.html" data-menu-path="/ung-vien/ung-vien.html"><span>♙</span>Ứng viên</a><a href="/cv/cv.html" data-menu-path="/cv/cv.html"><span>▣</span>Hồ sơ CV</a><a href="/phong-van/phong-van.html" data-menu-path="/phong-van/phong-van.html"><span>◷</span>Phỏng vấn</a><a href="/danh-gia/danh-gia.html" data-menu-path="/danh-gia/danh-gia.html"><span>☷</span>Đánh giá</a><a href="/quyet-dinh/quyet-dinh.html" data-menu-path="/quyet-dinh/quyet-dinh.html"><span>✓</span>Quyết định tuyển dụng</a><a href="/thong-bao/thong-bao.html" data-menu-path="/thong-bao/thong-bao.html"><span>♧</span>Thông báo</a><a href="/nguoi-dung/nguoi-dung.html" data-menu-path="/nguoi-dung/nguoi-dung.html"><span>♙</span>Người dùng</a></nav></aside>
+      <aside class="menu" data-shared-menu></aside>
 
       <main class="noi-dung">
-        <header class="topbar">
+        <header class="topbar account-page-header" data-shared-header>
           <div>
             <p>QUẢN TRỊ HỆ THỐNG</p>
-            <h1>Người dùng & phân quyền</h1>
+            <h1>Quản lý tài khoản</h1>
           </div>
-          <div class="thong-tin-admin">
-            <div class="avatar" id="avatar">A</div>
-            <div>
-              <strong id="tenAdmin">Admin</strong>
-              <span>Quản trị viên</span>
-            </div>
-          </div>
+          <div class="topbar-actions"></div>
         </header>
 
         <section class="thanh-cong-cu">
@@ -35,7 +31,7 @@
             <input
               type="text"
               id="timKiem"
-              placeholder="Tìm theo tên hoặc email..."
+              placeholder="Tìm tên đăng nhập, tên, số điện thoại hoặc email..."
             />
           </div>
           <button id="btnThem" class="btn-them">+ Thêm người dùng</button>
@@ -46,8 +42,9 @@
             <thead>
               <tr>
                 <th class="cot-stt">STT</th>
-                <th>Người dùng</th>
-                <th>Email</th>
+                <th class="cot-ten-dang-nhap">Tên đăng nhập</th>
+                <th class="cot-ten">Tên</th>
+                <th class="cot-so-dien-thoai">Số điện thoại</th>
                 <th class="cot-vai-tro">Vai trò</th>
                 <th class="cot-trang-thai">Trạng thái</th>
                 <th class="cot-thao-tac">Thao tác</th>
@@ -71,19 +68,24 @@
         <div class="modal-header">
           <div>
             <h2 id="tieuDeModal">Thêm người dùng</h2>
-            <p>Nhập thông tin tài khoản</p>
+            <p id="moTaModal">Nhập thông tin tài khoản</p>
           </div>
 
           <button id="btnDong">×</button>
         </div>
 
-        <form id="formNguoiDung">
+        <form id="formNguoiDung" hidden>
           <input type="hidden" id="idNguoiDung" />
 
           <div class="form-group">
             <label>Họ tên</label>
 
             <input type="text" id="hoTen" placeholder="Nhập họ tên" />
+          </div>
+
+          <div class="form-group">
+            <label>Số điện thoại</label>
+            <input type="tel" id="soDienThoai" placeholder="Nhập số điện thoại" maxlength="30" />
           </div>
 
           <div class="form-group">
@@ -127,13 +129,15 @@
 
           <div class="modal-footer">
             <button type="button" id="btnHuy" class="btn-huy">Hủy</button>
-            <button type="submit" class="btn-luu">Lưu người dùng</button>
+            <button type="button" id="btnSuaTrongForm" class="btn-luu" hidden>Sửa thông tin</button>
+            <button type="submit" id="btnLuuNguoiDung" class="btn-luu">Lưu người dùng</button>
           </div>
         </form>
       </div>
     </div>
 
     <script src="/nguoi-dung/nguoi-dung.js"></script>
-  <script src="/menu-dong-bo.js?v=20261020-loading-buttons"></script>
+    <script src="/shared/header.js"></script>
+    <script src="/shared/menu.js"></script>
 </body>
 </html>

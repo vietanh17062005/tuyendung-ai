@@ -2,7 +2,7 @@ const token = localStorage.getItem("token");
 const nguoiDungJSON = localStorage.getItem("nguoi_dung");
 
 if (!token || !nguoiDungJSON) {
-  window.location.href = "/login/login.html";
+  window.location.href = "/login/";
 }
 
 let nguoiDung;
@@ -13,14 +13,14 @@ try {
   localStorage.removeItem("token");
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/login/login.html";
+  window.location.href = "/login/";
 }
 
 if (!nguoiDung) {
   localStorage.removeItem("token");
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/login/login.html";
+  window.location.href = "/login/";
 }
 
 /* DOM */
@@ -73,7 +73,7 @@ const modalTaoDotDashboard = document.getElementById("modalTaoDotDashboard");
 const iframeTaoDotDashboard = document.getElementById("iframeTaoDotDashboard");
 let formDotDashboardDaSanSang = false;
 // Nạp sẵn biểu mẫu khi Dashboard mở để tránh hiện nền tối trong lúc iframe tải.
-iframeTaoDotDashboard.src = "/dot-tuyen/dot-tuyen.html?tao=1&embed=1";
+iframeTaoDotDashboard.src = "/dot-tuyen/?tao=1&embed=1";
 iframeTaoDotDashboard.style.visibility = "visible";
 function moTaoDotDashboard() {
   modalTaoDotDashboard.classList.add("hien");
@@ -431,9 +431,9 @@ function hienThiThongBao(danhSach) {
     hang.tabIndex = 0;
     hang.setAttribute("role", "link");
     hang.style.cursor = "pointer";
-    const denHoSoUngVien = () => { window.location.href = `/ung-vien/ung-vien.html?ung_vien_id=${encodeURIComponent(thongBao.id)}`; };
-    hang.addEventListener("click", denHoSoUngVien);
-    hang.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); denHoSoUngVien(); } });
+    const denDotTuyenDung = () => { window.location.href = "/dot-tuyen/"; };
+    hang.addEventListener("click", denDotTuyenDung);
+    hang.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); denDotTuyenDung(); } });
     tieuDe.textContent = thongBao.loai === "updated"
       ? `${thongBao.ho_ten || "Ứng viên"} có hồ sơ vừa được cập nhật`
       : `${thongBao.ho_ten || "Ứng viên"} vừa được thêm`;
@@ -872,7 +872,7 @@ function dangXuat() {
 
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/login/login.html";
+  window.location.href = "/login/";
 }
 
 /* Chạy */
