@@ -5,19 +5,52 @@ const { taoCauHoi, soanJD } = require("../services/ai");
 
 const router = express.Router();
 
-const JD_TEMPLATES = [
-  { id: "backend", ten: "Backend Engineer", mo_ta: "Tuyển backend developer cho API, hệ thống, tích hợp dữ liệu" },
-  { id: "frontend", ten: "Frontend Engineer", mo_ta: "Tuyển frontend developer cho UI, trải nghiệm người dùng" },
-  { id: "fullstack", ten: "Fullstack Engineer", mo_ta: "Tuyển fullstack developer cho cả frontend và backend" },
-  { id: "qa", ten: "QA Engineer", mo_ta: "Tuyển QA engineer cho kiểm thử chức năng và automation" },
-  { id: "data", ten: "Data Analyst", mo_ta: "Tuyển data analyst cho phân tích dữ liệu và dashboard" },
-];
+async function khoiTaoBangLichSuJD() {
+
+  await db.query(`
+
+    CREATE TABLE IF NOT EXISTS jd_lich_su_ai (
+
+      id INT NOT NULL AUTO_INCREMENT,
+
+      jd_id INT NOT NULL,
+
+      y_tuong TEXT NULL,
+
+      hoi_dap JSON NULL,
+
+      ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+      PRIMARY KEY (id),
+
+      KEY idx_jd_lich_su_ai_jd_id (jd_id),
+
+      CONSTRAINT fk_jd_lich_su_ai_jd
+
+        FOREIGN KEY (jd_id) REFERENCES jd (id)
+
+        ON DELETE CASCADE
+
+        ON UPDATE CASCADE
+
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+
+  `);
+
+}
+
+khoiTaoBangLichSuJD().catch(function(error) {
+
+  console.error("Khởi tạo bảng lịch sử JD AI thất bại:", error);
+
+});
+
+
 const JD_METADATA_COLUMNS = {
   bo_phan: "VARCHAR(100) NULL",
   dia_diem: "VARCHAR(200) NULL",
   loai_hinh: "VARCHAR(50) NULL",
   muc_luong: "VARCHAR(150) NULL",
-  han_nhan_ho_so: "DATE NULL",
   ky_nang: "TEXT NULL",
 };
 let metadataReady;
@@ -67,7 +100,6 @@ function normalizeJD(row) {
   return {
     ...row,
     ten_dot_tuyen: row.ten_dot_tuyen || row.ten_dot || row.ten || "",
-    ten_nguoi_duyet: row.ten_nguoi_duyet || row.nguoi_duyet_ten || "",
     tieu_chi: parseTieuChi(row.tieu_chi),
   };
 }
@@ -81,23 +113,6 @@ function layNguoiDung(req) {
   return req.nguoiDung || req.user || req.nguoi_dung || {};
 }
 
-function layNguoiDungId(req) {
-  return (
-    layNguoiDung(req).id ||
-    layNguoiDung(req).nguoi_dung_id ||
-    layNguoiDung(req).userId ||
-    null
-  );
-}
-
-router.get(
-  "/templates",
-  kiemTraDangNhap,
-  async function(req, res) {
-    res.json({ success: true, data: JD_TEMPLATES });
-  },
-);
-
 router.get(
   "/",
   kiemTraDangNhap,
@@ -105,7 +120,6 @@ router.get(
     try {
       await damBaoCotMetadataJD();
       const columns = await layCotBang("jd");
-      const nguoiDuyetField = columns.includes("nguoi_duyet_id") ? "nguoi_duyet_id" : "nguoi_duyet";
       const ngayCapNhatField = layNgayCapNhatJD(columns);
       const dotColumns = await layCotBang("dot_tuyen");
       const dotTenField = dotColumns.includes("ten") ? "ten" : "ten_dot";
@@ -119,22 +133,17 @@ router.get(
           jd.yeu_cau,
           jd.quyen_loi,
           jd.trang_thai,
-          jd.${nguoiDuyetField} AS nguoi_duyet,
-          jd.ngay_duyet,
           jd.tieu_chi,
           jd.bo_phan,
           jd.dia_diem,
           jd.loai_hinh,
           jd.muc_luong,
-          jd.han_nhan_ho_so,
           jd.ky_nang,
           jd.ngay_tao,
           jd.${ngayCapNhatField} AS ngay_cap_nhat,
-          dt.${dotTenField} AS ten_dot_tuyen,
-          nd.ho_ten AS ten_nguoi_duyet
+          dt.${dotTenField} AS ten_dot_tuyen
         FROM jd
         LEFT JOIN dot_tuyen dt ON dt.id = jd.dot_tuyen_id
-        LEFT JOIN nguoi_dung nd ON nd.id = jd.${nguoiDuyetField}
         ORDER BY jd.id DESC
       `);
 
@@ -142,93 +151,6 @@ router.get(
     } catch (error) {
       console.error("GET /api/jd:", error);
       res.status(500).json({ message: "Không lấy được danh sách JD" });
-    }
-  },
-);
-
-router.get(
-  "/:id",
-  kiemTraDangNhap,
-  async function(req, res) {
-    try {
-      await damBaoCotMetadataJD();
-      const id = Number(req.params.id);
-      if (!Number.isInteger(id) || id <= 0) {
-        return res.status(400).json({ message: "ID JD không hợp lệ" });
-      }
-
-      const columns = await layCotBang("jd");
-      const nguoiDuyetField = columns.includes("nguoi_duyet_id") ? "nguoi_duyet_id" : "nguoi_duyet";
-      const ngayCapNhatField = layNgayCapNhatJD(columns);
-      const dotColumns = await layCotBang("dot_tuyen");
-      const dotTenField = dotColumns.includes("ten") ? "ten" : "ten_dot";
-
-      const [rows] = await db.query(
-        `
-        SELECT
-          jd.id,
-          jd.dot_tuyen_id,
-          jd.tieu_de,
-          jd.mo_ta,
-          jd.yeu_cau,
-          jd.quyen_loi,
-          jd.trang_thai,
-          jd.${nguoiDuyetField} AS nguoi_duyet,
-          jd.ngay_duyet,
-          jd.tieu_chi,
-          jd.bo_phan,
-          jd.dia_diem,
-          jd.loai_hinh,
-          jd.muc_luong,
-          jd.han_nhan_ho_so,
-          jd.ky_nang,
-          jd.ngay_tao,
-          jd.${ngayCapNhatField} AS ngay_cap_nhat,
-          dt.${dotTenField} AS ten_dot_tuyen,
-          nd.ho_ten AS ten_nguoi_duyet
-        FROM jd
-        LEFT JOIN dot_tuyen dt ON dt.id = jd.dot_tuyen_id
-        LEFT JOIN nguoi_dung nd ON nd.id = jd.${nguoiDuyetField}
-        WHERE jd.id = ?
-        LIMIT 1
-        `,
-        [id],
-      );
-
-      if (!rows.length) {
-        return res.status(404).json({ message: "Không tìm thấy JD" });
-      }
-
-      res.json({ success: true, data: normalizeJD(rows[0]) });
-    } catch (error) {
-      console.error("GET /api/jd/:id:", error);
-      res.status(500).json({ message: "Không lấy được thông tin JD" });
-    }
-  },
-);
-
-router.get(
-  "/:id/lich-su-ai",
-  kiemTraDangNhap,
-  async function(req, res) {
-    try {
-      const id = Number(req.params.id);
-      if (!Number.isInteger(id) || id <= 0) {
-        return res.status(400).json({ message: "ID JD không hợp lệ" });
-      }
-
-      const [rows] = await db.query(
-        "SELECT id, jd_id, y_tuong, hoi_dap, ngay_tao FROM jd_lich_su_ai WHERE jd_id = ? ORDER BY id DESC",
-        [id],
-      );
-
-      res.json({
-        success: true,
-        data: rows.map((row) => ({ ...row, hoi_dap: row.hoi_dap ? JSON.parse(row.hoi_dap) : [] })),
-      });
-    } catch (error) {
-      console.error("GET /api/jd/:id/lich-su-ai:", error);
-      res.status(500).json({ message: "Không lấy được lịch sử AI của JD" });
     }
   },
 );
@@ -261,12 +183,12 @@ router.post(
         yeu_cau: req.body?.yeu_cau || null,
         quyen_loi: req.body?.quyen_loi || null,
         tieu_chi: JSON.stringify(Array.isArray(req.body?.tieu_chi) ? req.body.tieu_chi : []),
-        trang_thai: "nhap",
+        // Không còn trạng thái Nháp: JD lưu xong là dùng được ngay.
+        trang_thai: "da_duyet",
         bo_phan: String(req.body?.bo_phan || "").trim() || null,
         dia_diem: String(req.body?.dia_diem || "").trim() || null,
         loai_hinh: String(req.body?.loai_hinh || "").trim() || null,
         muc_luong: String(req.body?.muc_luong || "").trim() || null,
-        han_nhan_ho_so: req.body?.han_nhan_ho_so || null,
         ky_nang: String(req.body?.ky_nang || "").trim() || null,
       };
       const insertColumns = Object.keys(insertData);
@@ -304,7 +226,7 @@ router.post(
           [
             Number(req.body.jd_id),
             yTuong,
-            JSON.stringify({ step: "clarify", cau_hoi, template: req.body?.template || null }),
+            JSON.stringify({ step: "clarify", cau_hoi: cauHoi, template: req.body?.template || null }),
           ],
         );
       }
@@ -397,8 +319,8 @@ router.put(
       if (!jd.length) {
         return res.status(404).json({ message: "Không tìm thấy JD" });
       }
-      if (layNguoiDung(req).vai_tro === "hr" && !["nhap", "tu_choi"].includes(jd[0].trang_thai)) {
-        return res.status(403).json({ message: "HR chỉ được sửa JD ở trạng thái Nháp hoặc Từ chối" });
+      if (layNguoiDung(req).vai_tro === "hr" && jd[0].trang_thai === "huy") {
+        return res.status(403).json({ message: "HR không được sửa JD đã hủy" });
       }
 
       const updateData = {
@@ -412,7 +334,6 @@ router.put(
         dia_diem: String(req.body?.dia_diem || "").trim() || null,
         loai_hinh: String(req.body?.loai_hinh || "").trim() || null,
         muc_luong: String(req.body?.muc_luong || "").trim() || null,
-        han_nhan_ho_so: req.body?.han_nhan_ho_so || null,
         ky_nang: String(req.body?.ky_nang || "").trim() || null,
       };
       const updateColumns = Object.keys(updateData);
@@ -425,103 +346,6 @@ router.put(
     } catch (error) {
       console.error("PUT /api/jd/:id:", error);
       res.status(500).json({ message: "Không cập nhật được JD" });
-    }
-  },
-);
-
-router.put(
-  "/:id/gui-duyet",
-  kiemTraDangNhap,
-  kiemTraVaiTro("admin", "manager", "hr"),
-  async function(req, res) {
-    try {
-      const id = Number(req.params.id);
-      const [jd] = await db.query("SELECT id, trang_thai FROM jd WHERE id = ? LIMIT 1", [id]);
-      if (!jd.length) {
-        return res.status(404).json({ message: "Không tìm thấy JD" });
-      }
-      if (!["nhap", "tu_choi"].includes(jd[0].trang_thai)) {
-        return res.status(400).json({ message: "Chỉ JD ở trạng thái Nháp hoặc Từ chối mới được gửi duyệt" });
-      }
-
-      await db.query("UPDATE jd SET trang_thai = 'cho_duyet', nguoi_duyet = NULL, ngay_duyet = NULL WHERE id = ?", [id]);
-      res.json({ success: true, message: "Đã gửi JD để duyệt" });
-    } catch (error) {
-      console.error("PUT /api/jd/:id/gui-duyet:", error);
-      res.status(500).json({ message: "Không thể gửi JD để duyệt" });
-    }
-  },
-);
-
-router.put(
-  "/:id/duyet",
-  kiemTraDangNhap,
-  kiemTraVaiTro("admin", "manager"),
-  async function(req, res) {
-    try {
-      const id = Number(req.params.id);
-      const nguoiDungId = layNguoiDungId(req);
-      const [jd] = await db.query("SELECT id, trang_thai FROM jd WHERE id = ? LIMIT 1", [id]);
-      if (!jd.length) {
-        return res.status(404).json({ message: "Không tìm thấy JD" });
-      }
-      if (jd[0].trang_thai !== "cho_duyet") {
-        return res.status(400).json({ message: "Chỉ JD đang chờ duyệt mới được duyệt" });
-      }
-
-      await db.query("UPDATE jd SET trang_thai = 'da_duyet', nguoi_duyet = ?, ngay_duyet = NOW() WHERE id = ?", [nguoiDungId, id]);
-      res.json({ success: true, message: "Duyệt JD thành công" });
-    } catch (error) {
-      console.error("PUT /api/jd/:id/duyet:", error);
-      res.status(500).json({ message: "Không thể duyệt JD" });
-    }
-  },
-);
-
-router.put(
-  "/:id/tu-choi",
-  kiemTraDangNhap,
-  kiemTraVaiTro("admin", "manager"),
-  async function(req, res) {
-    try {
-      const id = Number(req.params.id);
-      const [jd] = await db.query("SELECT id, trang_thai FROM jd WHERE id = ? LIMIT 1", [id]);
-      if (!jd.length) {
-        return res.status(404).json({ message: "Không tìm thấy JD" });
-      }
-      if (jd[0].trang_thai !== "cho_duyet") {
-        return res.status(400).json({ message: "Chỉ JD đang chờ duyệt mới được từ chối" });
-      }
-
-      await db.query("UPDATE jd SET trang_thai = 'tu_choi' WHERE id = ?", [id]);
-      res.json({ success: true, message: "Đã từ chối JD" });
-    } catch (error) {
-      console.error("PUT /api/jd/:id/tu-choi:", error);
-      res.status(500).json({ message: "Không thể từ chối JD" });
-    }
-  },
-);
-
-router.put(
-  "/:id/huy",
-  kiemTraDangNhap,
-  kiemTraVaiTro("admin", "manager"),
-  async function(req, res) {
-    try {
-      const id = Number(req.params.id);
-      const [jd] = await db.query("SELECT id, trang_thai FROM jd WHERE id = ? LIMIT 1", [id]);
-      if (!jd.length) {
-        return res.status(404).json({ message: "Không tìm thấy JD" });
-      }
-      if (!["nhap", "cho_duyet", "da_duyet", "tu_choi"].includes(jd[0].trang_thai)) {
-        return res.status(400).json({ message: "JD không thể hủy ở trạng thái hiện tại" });
-      }
-
-      await db.query("UPDATE jd SET trang_thai = 'huy' WHERE id = ?", [id]);
-      res.json({ success: true, message: "Đã hủy JD" });
-    } catch (error) {
-      console.error("PUT /api/jd/:id/huy:", error);
-      res.status(500).json({ message: "Không thể hủy JD" });
     }
   },
 );
@@ -541,10 +365,6 @@ router.delete(
       if (!jd.length) {
         return res.status(404).json({ message: "Không tìm thấy JD" });
       }
-      if (!["nhap", "tu_choi", "huy"].includes(jd[0].trang_thai)) {
-        return res.status(400).json({ message: "Chỉ JD Nháp, Từ chối hoặc Đã hủy mới được xóa" });
-      }
-
       await db.query("DELETE FROM jd WHERE id = ?", [id]);
       res.json({ success: true, message: "Xóa JD thành công" });
     } catch (error) {

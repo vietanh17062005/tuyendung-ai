@@ -15,7 +15,11 @@ async function layOcrWorker() {
       : path.join(os.homedir(), ".cache");
     const cachePath = path.join(cacheRoot, "tuyendung-ai", "tesseract");
     fs.mkdirSync(cachePath, { recursive: true });
-    ocrWorkerPromise = createWorker("vie+eng", undefined, { cachePath });
+    ocrWorkerPromise = createWorker("vie+eng", undefined, { cachePath }).catch((error) => {
+      // Khởi tạo OCR lỗi (mạng, dữ liệu ngôn ngữ...) thì lần sau thử lại, không giữ lỗi đến khi khởi động lại.
+      ocrWorkerPromise = null;
+      throw error;
+    });
   }
 
   return ocrWorkerPromise;

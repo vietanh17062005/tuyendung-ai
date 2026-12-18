@@ -6,12 +6,15 @@
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>Tổng quan tuyển dụng</title>
+  <title>Tổng quan – TuyenCV</title>
+  <link rel="icon" type="image/png" href="/shared/favicon.png">
 
-  <link rel="stylesheet" href="/dashboard/dashboard.css?v=20261020-recruitment-names1" />
-<link rel="stylesheet" href="/shared/menu.css">
-  <link rel="stylesheet" href="/shared/mobile.css">
-  <link rel="stylesheet" href="/shared/header.css">
+  <link rel="stylesheet" href="/dashboard/dashboard.css?v=20261218w" />
+
+  <link rel="stylesheet" href="/shared/chung.css?v=20261218w">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/shared/giao-dien.css?v=20261218w">
 </head>
 
 <body>
@@ -25,53 +28,13 @@
     <main class="noi-dung">
       <!-- TOPBAR -->
 
-      <header class="topbar" data-shared-header>
-        <div>
-          <p class="tieu-de-nho">TỔNG QUAN HỆ THỐNG</p>
-          <h1>Tổng quan</h1>
-        </div>
-
-        <div class="topbar-actions">
+      <!-- Phần đầu trang dùng chung: /shared/header.html + /shared/chung.js -->
+      <header class="topbar" data-shared-header data-tieu-de="Tổng quan">
           <label class="tim-kiem">
-            <span aria-hidden="true">⌕</span>
+            <span aria-hidden="true"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
             <input id="timKiemTongQuan" type="search" placeholder="Tìm lịch phỏng vấn, ứng viên mới..."
               aria-label="Tìm trong lịch phỏng vấn và danh sách ứng viên mới" />
           </label>
-          <button class="nut-ai" id="btnHoiAI" type="button">✦ <span>Hỏi AI</span></button>
-          <div class="thong-bao-wrap">
-            <button class="nut-chuong" id="btnThongBao" type="button" aria-label="Thông báo" aria-expanded="false">
-              <span aria-hidden="true">🔔</span>
-              <span class="thong-bao-so" id="soThongBao" hidden></span>
-            </button>
-            <div class="bang-thong-bao" id="bangThongBao" hidden>
-              <div class="bang-thong-bao-dau">
-                <strong>Thông báo</strong>
-                <span>Cập nhật ứng viên gần đây</span>
-              </div>
-              <div class="danh-sach-thong-bao" id="danhSachThongBao"></div>
-            </div>
-          </div>
-          <div class="tai-khoan" id="taiKhoan">
-            <div class="tai-khoan-thong-tin">
-              <div class="avatar" id="avatar">A</div>
-              <div class="nguoi-dung-info">
-                <strong id="tenNguoiDung">Quản trị viên</strong>
-                <span id="vaiTro">Quản trị viên</span>
-              </div>
-            </div>
-            <span class="mui-ten">▾</span>
-            <div class="menu-tai-khoan" id="menuTaiKhoan">
-              <div class="tai-khoan-header">
-                <strong id="tenMenuTaiKhoan">Quản trị viên</strong>
-                <span id="emailMenuTaiKhoan">admin@gmail.com</span>
-              </div>
-              <button id="btnThongTin"><span>👤</span>Thông tin tài khoản</button>
-              <button id="btnDoiMatKhau"><span>🔑</span>Đổi mật khẩu</button>
-              <div class="duong-ke"></div>
-              <button id="btnDangXuat" class="btn-dang-xuat"><span>↪</span>Đăng xuất</button>
-            </div>
-          </div>
-        </div>
       </header>
 
       <section class="loi-chao">
@@ -79,12 +42,12 @@
           <h2 id="xinChao">Xin chào!</h2>
           <p id="moTaVaiTro">Chào mừng bạn quay trở lại hệ thống.</p>
         </div>
-        <button type="button" class="nut-tao" id="btnTaoDotTuyen">＋ Mở đợt tuyển dụng</button>
+        <button type="button" class="nut-tao" id="btnTaoDotTuyen"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Tạo đợt tuyển dụng</span></button>
       </section>
 
       <section class="the">
         <div class="the-item the-ung-vien">
-          <div class="the-dau-the"><span class="the-icon">♙</span><span class="the-label">Tổng ứng viên</span><span
+          <div class="the-dau-the"><span class="the-icon"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="the-label">Tổng ứng viên</span><span
               class="the-cham">•••</span></div>
           <strong id="soUngVien">0</strong>
           <div class="the-phu"><span class="the-trang-thai">↗ Hồ sơ trong hệ thống</span><span
@@ -92,19 +55,19 @@
           </div>
         </div>
         <div class="the-item the-dot-tuyen">
-          <div class="the-dau-the"><span class="the-icon">▤</span><span class="the-label">Đợt đang tuyển</span><span
+          <div class="the-dau-the"><span class="the-icon"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg></span><span class="the-label">Đợt đang tuyển</span><span
               class="the-cham">•••</span></div>
           <strong id="soDotDangTuyen">0</strong>
           <div class="the-phu"><span class="the-trang-thai">● Đang mở</span><span>đợt tuyển dụng</span></div>
         </div>
         <div class="the-item the-phong-van">
-          <div class="the-dau-the"><span class="the-icon">◷</span><span class="the-label">Lịch phỏng vấn sắp
+          <div class="the-dau-the"><span class="the-icon"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="the-label">Lịch phỏng vấn sắp
               tới</span><span class="the-cham">•••</span></div>
           <strong id="soPhongVan">0</strong>
           <div class="the-phu"><span class="the-trang-thai">◷ Đã lên lịch</span><span>chưa diễn ra</span></div>
         </div>
         <div class="the-item the-da-tuyen">
-          <div class="the-dau-the"><span class="the-icon">✓</span><span class="the-label">Ứng viên đã tuyển</span><span
+          <div class="the-dau-the"><span class="the-icon"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5"/></svg></span><span class="the-label">Ứng viên đã tuyển</span><span
               class="the-cham">•••</span></div>
           <strong id="soDaTuyen">0</strong>
           <div class="the-phu"><span class="the-trang-thai">↗ <span id="tyLeTuyen">0%</span></span><span>tỷ lệ tuyển
@@ -129,10 +92,6 @@
             </label>
           </div>
           <div id="pheuTuyenDung" class="pheu-tuyen-dung"></div>
-          <div class="goi-y-ai"><span class="goi-y-icon">✦</span>
-            <p><strong>Gợi ý từ hệ thống</strong><br /><span id="goiYHeThong">Số liệu được cập nhật từ hoạt động tuyển
-                dụng thực tế.</span></p>
-          </div>
         </div>
         <div class="bang-khoi phong-van-khoi">
           <div class="khoi-dau">
@@ -140,7 +99,6 @@
               <h2>Lịch phỏng vấn sắp tới</h2>
               <p>Những lịch đã lên kế hoạch</p>
             </div>
-            <a href="/dot-tuyen/">Mở đợt tuyển dụng</a>
           </div>
           <div id="danhSachPhongVan" class="danh-sach-phong-van"></div>
         </div>
@@ -152,7 +110,7 @@
             <h2>CV mới nhất</h2>
             <p>Các hồ sơ vừa được thêm vào hệ thống</p>
           </div>
-          <a href="/dot-tuyen/">Xem trong đợt tuyển dụng</a>
+          <a href="/dot-tuyen/" class="nut-lien-ket"><span>Xem trong đợt tuyển dụng</span><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
         <div id="danhSachUngVienMoi" class="danh-sach-ung-vien-moi"></div>
       </section>
@@ -161,125 +119,40 @@
   </div>
 
   <div class="modal dashboard-dot-overlay" id="modalTaoDotDashboard" aria-hidden="true">
-    <div class="dashboard-dot-frame-wrap" role="dialog" aria-modal="true" aria-label="Mở đợt tuyển dụng">
-      <iframe id="iframeTaoDotDashboard" title="Mở đợt tuyển dụng" src="about:blank" style="visibility:hidden"></iframe>
+    <div class="dashboard-dot-frame-wrap" role="dialog" aria-modal="true" aria-label="Tạo đợt tuyển dụng">
+      <iframe id="iframeTaoDotDashboard" title="Tạo đợt tuyển dụng" src="about:blank" style="visibility:hidden"></iframe>
     </div>
   </div>
 
-  <div class="modal" id="modalHoiAI">
-    <section class="modal-box chatbot-box" role="dialog" aria-modal="true" aria-labelledby="tieuDeChatbot">
+  <!-- Popup CV / lịch phỏng vấn: nhúng đúng popup của trang Quản lý tuyển dụng -->
+  <div class="popup-ung-vien-dashboard" id="modalUngVienDashboard" aria-hidden="true">
+    <div class="popup-ung-vien-dang-tai" role="status"><span class="nut-quay" aria-hidden="true"></span>Đang mở hồ sơ ứng viên...</div>
+    <iframe id="iframeUngVienDashboard" title="Hồ sơ ứng viên" src="about:blank"></iframe>
+  </div>
+
+  <!-- Xem lịch phỏng vấn (chỉ xem, không sửa) -->
+  <div class="modal" id="modalXemLich" aria-hidden="true">
+    <section class="modal-box xem-lich-box" role="dialog" aria-modal="true" aria-labelledby="tieuDeXemLich">
       <div class="modal-header">
         <div>
-          <h2 id="tieuDeChatbot">Trợ lý tuyển dụng AI</h2>
-          <p>Đặt câu hỏi về tuyển dụng, phỏng vấn hoặc xây dựng JD.</p>
+          <h2 id="tieuDeXemLich">Lịch phỏng vấn</h2>
+          <p id="phuDeXemLich"></p>
         </div>
-        <button class="btn-dong" id="btnDongHoiAI" type="button" aria-label="Đóng chat">×</button>
+        <button class="btn-dong" id="btnDongXemLich" type="button" aria-label="Đóng">×</button>
       </div>
-      <div class="chatbot-tin-nhan" id="chatbotTinNhan" aria-live="polite">
-        <p class="chatbot-tin-nhan-ai">Xin chào! Tôi có thể hỗ trợ gì cho bạn hôm nay?</p>
+      <div class="xem-lich-noi-dung">
+        <p class="xem-lich-trang-thai" id="trangThaiXemLich" role="status">Đang tải lịch phỏng vấn...</p>
+        <dl class="xem-lich-chi-tiet" id="chiTietXemLich" hidden></dl>
+        <div class="modal-footer">
+          <button type="button" class="btn-huy" id="btnXemCVTuLich">Xem CV ứng viên</button>
+          <button type="button" class="btn-luu" id="btnDongXemLich2">Đóng</button>
+        </div>
       </div>
-      <p class="chatbot-loi" id="loiHoiAI" role="status"></p>
-      <form class="chatbot-form" id="formHoiAI">
-        <label class="an-tren-man-hinh" for="noiDungHoiAI">Câu hỏi</label>
-        <textarea id="noiDungHoiAI" rows="2" maxlength="2000" placeholder="Nhập câu hỏi của bạn..." required></textarea>
-        <button class="nut-ai" id="btnGuiHoiAI" type="submit">Gửi câu hỏi</button>
-      </form>
     </section>
   </div>
 
-  <!-- MODAL THÔNG TIN TÀI KHOẢN -->
-
-  <div class="modal" id="modalThongTin">
-    <div class="modal-box">
-      <div class="modal-header">
-        <div>
-          <h2>Thông tin tài khoản</h2>
-
-          <p>Cập nhật thông tin cá nhân</p>
-        </div>
-
-        <button class="btn-dong" id="btnDongThongTin">×</button>
-      </div>
-
-      <form id="formThongTin">
-        <div class="form-group">
-          <label>Họ tên</label>
-
-          <input type="text" id="taiKhoanHoTen" required />
-        </div>
-
-        <div class="form-group">
-          <label>Địa chỉ email</label>
-
-          <input type="email" id="taiKhoanEmail" required />
-        </div>
-
-        <div class="form-group">
-          <label>Vai trò</label>
-
-          <input type="text" id="taiKhoanVaiTro" readonly />
-        </div>
-
-        <div class="thong-bao" id="thongBaoThongTin"></div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn-huy" id="btnHuyThongTin">
-            Hủy
-          </button>
-          <button type="submit" class="btn-luu">Lưu thay đổi</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL ĐỔI MẬT KHẨU -->
-
-  <div class="modal" id="modalMatKhau">
-    <div class="modal-box">
-      <div class="modal-header">
-        <div>
-          <h2>Đổi mật khẩu</h2>
-
-          <p>Cập nhật mật khẩu đăng nhập</p>
-        </div>
-
-        <button class="btn-dong" id="btnDongMatKhau">×</button>
-      </div>
-
-      <form id="formMatKhau">
-        <div class="form-group">
-          <label>Mật khẩu hiện tại</label>
-
-          <input type="password" id="matKhauCu" required />
-        </div>
-
-        <div class="form-group">
-          <label>Mật khẩu mới</label>
-
-          <input type="password" id="matKhauMoi" required />
-        </div>
-
-        <div class="form-group">
-          <label>Nhập lại mật khẩu mới</label>
-
-          <input type="password" id="xacNhanMatKhau" required />
-        </div>
-
-        <div class="thong-bao" id="thongBaoMatKhau"></div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn-huy" id="btnHuyMatKhau">
-            Hủy
-          </button>
-          <button type="submit" class="btn-luu">Đổi mật khẩu</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <script src="/dashboard/dashboard.js?v=20261020-recruitment-names1"></script>
-<script src="/shared/menu.js"></script>
-  <script src="/shared/header.js"></script>
+  <script src="/shared/chung.js?v=20261218w"></script>
+  <script src="/dashboard/dashboard.js?v=20261218w"></script>
   </body>
 
 </html>

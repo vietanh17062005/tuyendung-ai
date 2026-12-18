@@ -1,8 +1,15 @@
+const fs = require("fs");
+const path = require("path");
 const express = require("express");
+const { del: xoaBlobCV } = require("@vercel/blob");
 const db = require("../database/db");
 const { kiemTraDangNhap, kiemTraVaiTro } = require("../middleware/auth");
 
 const router = express.Router();
+// Cùng thư mục lưu CV với routes/ungVien.js (khi không dùng Blob).
+const thuMucCV = process.env.VERCEL
+  ? path.join("/tmp", "tuyendung-ai", "cv")
+  : path.join(__dirname, "..", "uploads", "cv");
 const TRANG_THAI_DOT_TUYEN = new Set(["dang_tuyen", "ket_thuc"]);
 
 function laNgayHopLe(value) {
@@ -100,9 +107,6 @@ router.get(
       const demUngVien = coBangUngVien.includes("dot_tuyen_id")
         ? "(SELECT COUNT(*) FROM ung_vien uv WHERE uv.dot_tuyen_id = dt.id) AS so_ung_vien"
         : "0 AS so_ung_vien";
-      const kenhNhanCV = coBangUngVien.includes("dot_tuyen_id") && coBangUngVien.includes("nguon")
-        ? "(SELECT GROUP_CONCAT(DISTINCT NULLIF(TRIM(uv.nguon), '') ORDER BY uv.nguon SEPARATOR ', ') FROM ung_vien uv WHERE uv.dot_tuyen_id = dt.id AND NULLIF(TRIM(uv.nguon), '') IS NOT NULL) AS kenh_nhan_cv"
-        : "NULL AS kenh_nhan_cv";
 
       const [rows] = await db.query(`
         SELECT
@@ -119,11 +123,10 @@ router.get(
           ${columns.includes(ngayCapNhatField) ? `dt.\`${ngayCapNhatField}\` AS ngay_cap_nhat` : "NULL AS ngay_cap_nhat"},
           ${cotNguoiTaoTen},
           ${demUngVien},
-          ${truyVanUngVienHopTieuChi},
-          ${kenhNhanCV}
+          ${truyVanUngVienHopTieuChi}
         FROM dot_tuyen dt
         ${joinNguoiTao}
-        ORDER BY ${columns.includes("ngay_tao") ? "dt.ngay_tao DESC," : ""} dt.id DESC
+        ORDER BY (dt.trang_thai = 'ket_thuc'), dt.ngay_bat_dau DESC, dt.id DESC
       `);
       res.json({ success: true, data: rows.map(normalizeDotTuyen) });
     } catch (error) {
@@ -193,7 +196,10 @@ router.post(
       let ten = String(req.body?.ten ?? req.body?.ten_dot ?? "").trim();
       if (!ten && moTaNhap) {
         const viTri = moTaNhap.replace(/\s+/g, " ").replace(/^(tuyển dụng|tuyển|cần tuyển|tìm kiếm)\s+/i, "").split(/[.!?;]/)[0].trim();
-        ten = `Tuyển dụng ${viTri.slice(0, 70)}`;
+        // Tên đợt dạng "Tuyển nhân viên …" (không dùng "Tuyển dụng …").
+        const viTriNgan = viTri.slice(0, 70);
+        const giuChuHoa = /\p{Lu}/u.test(viTriNgan.split(/\s+/)[0].slice(1));
+        ten = `Tuyển ${giuChuHoa ? viTriNgan : viTriNgan.charAt(0).toLocaleLowerCase("vi-VN") + viTriNgan.slice(1)}`;
       }
       if (!ten || !moTaNhap) {
         return res.status(400).json({ message: "Vui lòng nhập mô tả vị trí cần tuyển" });
@@ -257,7 +263,7 @@ router.post(
 router.put(
   "/:id",
   kiemTraDangNhap,
-  kiemTraVaiTro("admin", "manager", "hr"),
+  kiemTraVaiTro("admin", "manager"),
   async function(req, res) {
     try {
       const id = Number(req.params.id);
@@ -320,16 +326,48 @@ router.delete(
   kiemTraDangNhap,
   kiemTraVaiTro("admin", "manager"),
   async function(req, res) {
+    let connection = null;
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
         return res.status(400).json({ message: "ID đợt tuyển dụng không hợp lệ" });
       }
 
-      await db.query("DELETE FROM jd WHERE dot_tuyen_id = ?", [id]);
-      await db.query("DELETE FROM dot_tuyen WHERE id = ?", [id]);
+      // Tệp CV của các ứng viên trong đợt: lấy trước, xóa sau khi DB đã xóa xong.
+      const [cvRows] = await db.query(
+        "SELECT cv.duong_dan FROM cv JOIN ung_vien uv ON uv.id = cv.ung_vien_id WHERE uv.dot_tuyen_id = ?",
+        [id],
+      );
+      connection = await db.getConnection();
+      await connection.beginTransaction();
+      // Các bảng không có khóa ngoại tới đợt / lịch phỏng vấn / JD: xóa tay để id được cấp lại sau này
+      // không "nhận" nhầm phiếu đánh giá, quyết định, tiêu chí hay lịch sử AI cũ.
+      await connection.query("DELETE FROM danh_gia_phong_van WHERE phong_van_id IN (SELECT id FROM phong_van WHERE dot_tuyen_id = ?)", [id]);
+      await connection.query("DELETE FROM quyet_dinh WHERE dot_tuyen_id = ? OR phong_van_id IN (SELECT id FROM phong_van WHERE dot_tuyen_id = ?)", [id, id]);
+      await connection.query("DELETE FROM tieu_chi_danh_gia WHERE dot_tuyen_id = ?", [id]);
+      await connection.query("DELETE FROM jd_lich_su_ai WHERE jd_id IN (SELECT id FROM jd WHERE dot_tuyen_id = ?)", [id]);
+      await connection.query("DELETE FROM jd WHERE dot_tuyen_id = ?", [id]);
+      // Ứng viên, CV, phân tích AI, lịch phỏng vấn của đợt được xóa theo khóa ngoại ON DELETE CASCADE.
+      await connection.query("DELETE FROM dot_tuyen WHERE id = ?", [id]);
+      await connection.commit();
+      connection.release();
+      connection = null;
+
+      for (const { duong_dan: duongDan } of cvRows) {
+        const giaTri = String(duongDan || "");
+        if (!giaTri) continue;
+        if (/^https?:\/\//i.test(giaTri)) {
+          try { await xoaBlobCV(giaTri); } catch (error) { console.error("Không xóa được CV trên Blob:", error.message); }
+        } else {
+          fs.unlink(path.join(thuMucCV, path.basename(giaTri.replace(/\\/g, "/"))), () => { });
+        }
+      }
       res.json({ success: true, message: "Xóa đợt tuyển dụng thành công." });
     } catch (error) {
+      if (connection) {
+        try { await connection.rollback(); } catch (_) { }
+        connection.release();
+      }
       console.error("DELETE /api/dot-tuyen/:id:", error);
       res.status(500).json({ message: "Không xóa được đợt tuyển dụng" });
     }

@@ -4,12 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>Quản lý tài khoản</title>
+    <title>Quản lý tài khoản – TuyenCV</title>
+  <link rel="icon" type="image/png" href="/shared/favicon.png">
 
-    <link rel="stylesheet" href="/nguoi-dung/nguoi-dung.css" />
-    <link rel="stylesheet" href="/shared/menu.css">
-  <link rel="stylesheet" href="/shared/mobile.css">
-  <link rel="stylesheet" href="/shared/header.css">
+    <link rel="stylesheet" href="/nguoi-dung/nguoi-dung.css?v=20261218w" />
+
+  <link rel="stylesheet" href="/shared/chung.css?v=20261218w">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/shared/giao-dien.css?v=20261218w">
 </head>
 
   <body>
@@ -17,33 +20,42 @@
       <aside class="menu" data-shared-menu></aside>
 
       <main class="noi-dung">
-        <header class="topbar account-page-header" data-shared-header>
-          <div>
-            <p>QUẢN TRỊ HỆ THỐNG</p>
-            <h1>Quản lý tài khoản</h1>
-          </div>
-          <div class="topbar-actions"></div>
+        <!-- Phần đầu trang dùng chung: /shared/header.html + /shared/chung.js -->
+        <header class="topbar account-page-header" data-shared-header data-tieu-de="Quản lý tài khoản">
+            <label class="tim-kiem">
+              <span aria-hidden="true"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+              <input
+                type="search"
+                id="timKiem"
+                placeholder="Tìm tên, số điện thoại hoặc email..."
+                aria-label="Tìm tài khoản theo tên đăng nhập, tên, số điện thoại hoặc email"
+              />
+            </label>
         </header>
 
-        <section class="thanh-cong-cu">
-          <div class="tim-kiem">
-            <span>⌕</span>
-            <input
-              type="text"
-              id="timKiem"
-              placeholder="Tìm tên đăng nhập, tên, số điện thoại hoặc email..."
-            />
+        <section class="loi-chao">
+          <div class="loi-chao-noi-dung">
+            <h2>Danh sách tài khoản</h2>
+            <p>Quản lý người dùng, phân quyền và trạng thái truy cập hệ thống.</p>
           </div>
-          <button id="btnThem" class="btn-them">+ Thêm người dùng</button>
+          <button id="btnThem" class="btn-them"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Thêm người dùng</span></button>
         </section>
 
+
         <section class="bang-container">
+          <div class="bang-dau">
+            <div class="tab-trang-thai" role="tablist" aria-label="Lọc theo trạng thái">
+              <button type="button" class="tab-trang-thai-nut active" data-loc-trang-thai="">Tất cả <span id="demTatCa">0</span></button>
+              <button type="button" class="tab-trang-thai-nut" data-loc-trang-thai="hoat_dong">Hoạt động <span id="demHoatDong">0</span></button>
+              <button type="button" class="tab-trang-thai-nut" data-loc-trang-thai="bi_khoa">Bị khóa <span id="demBiKhoa">0</span></button>
+            </div>
+          </div>
+          <div class="bang-cuon">
           <table>
             <thead>
               <tr>
                 <th class="cot-stt">STT</th>
-                <th class="cot-ten-dang-nhap">Tên đăng nhập</th>
-                <th class="cot-ten">Tên</th>
+                <th class="cot-nguoi-dung">Người dùng</th>
                 <th class="cot-so-dien-thoai">Số điện thoại</th>
                 <th class="cot-vai-tro">Vai trò</th>
                 <th class="cot-trang-thai">Trạng thái</th>
@@ -53,6 +65,7 @@
 
             <tbody id="danhSachNguoiDung"></tbody>
           </table>
+          </div>
 
           <div id="khongCoDuLieu" class="khong-co-du-lieu">
             Không có người dùng nào.
@@ -80,40 +93,32 @@
           <div class="form-group">
             <label>Họ tên</label>
 
-            <input type="text" id="hoTen" placeholder="Nhập họ tên" />
+            <input type="text" id="hoTen" placeholder="Nhập họ tên" maxlength="100" />
+            <p class="loi-truong" id="loiHoTen" role="alert" hidden></p>
           </div>
 
           <div class="form-group">
             <label>Số điện thoại</label>
-            <input type="tel" id="soDienThoai" placeholder="Nhập số điện thoại" maxlength="30" />
+            <input type="tel" id="soDienThoai" placeholder="Nhập số điện thoại" maxlength="12" inputmode="tel" />
+            <p class="loi-truong" id="loiSoDienThoai" role="alert" hidden></p>
           </div>
 
           <div class="form-group">
             <label>Email</label>
 
-            <input type="email" id="email" placeholder="Nhập email" />
+            <input type="email" id="email" placeholder="Nhập email" maxlength="150" />
+            <p class="loi-truong" id="loiEmail" role="alert" hidden></p>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label>Mật khẩu</label>
+          <div class="form-group">
+            <label>Vai trò</label>
 
-              <input type="password" id="matKhau" placeholder="Nhập mật khẩu" />
-
-              <small>Để trống nếu không muốn đổi mật khẩu.</small>
-            </div>
-
-            <div class="form-group">
-              <label>Vai trò</label>
-
-              <select id="vaiTro">
-                <option value="admin">Admin</option>
-                <option value="manager">Manager</option>
-                <option value="hr">HR</option>
-                <option value="interviewer">Interviewer</option>
-                <option value="viewer">Viewer</option>
-              </select>
-            </div>
+            <select id="vaiTro">
+              <option value="admin">Admin</option>
+              <option value="manager">Manager</option>
+              <option value="hr">HR</option>
+              <option value="interviewer">Interviewer</option>
+            </select>
           </div>
 
           <div class="form-group">
@@ -121,13 +126,14 @@
 
             <select id="trangThai">
               <option value="hoat_dong">Hoạt động</option>
-              <option value="bi_khoa">Bị khóa</option>
+              <option value="bi_khoa">Khóa</option>
             </select>
           </div>
 
           <div id="thongBao" class="thong-bao"></div>
 
           <div class="modal-footer">
+            <button type="button" id="btnDatLaiMatKhau" class="btn-dat-lai" hidden>Đặt lại mật khẩu</button>
             <button type="button" id="btnHuy" class="btn-huy">Hủy</button>
             <button type="button" id="btnSuaTrongForm" class="btn-luu" hidden>Sửa thông tin</button>
             <button type="submit" id="btnLuuNguoiDung" class="btn-luu">Lưu người dùng</button>
@@ -136,8 +142,7 @@
       </div>
     </div>
 
-    <script src="/nguoi-dung/nguoi-dung.js"></script>
-    <script src="/shared/header.js"></script>
-    <script src="/shared/menu.js"></script>
+    <script src="/shared/chung.js?v=20261218w"></script>
+    <script src="/nguoi-dung/nguoi-dung.js?v=20261218w"></script>
 </body>
 </html>

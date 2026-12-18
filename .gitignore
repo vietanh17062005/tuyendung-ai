@@ -6,3 +6,5 @@ uploads/
 !.env.example
 !.env.local.example
 secrets/
+tuyendung_ai.sql
+output/

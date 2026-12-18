@@ -1,8 +1,10 @@
 const express = require("express");
 const db = require("../database/db");
 
-const { kiemTraDangNhap } = require("../middleware/auth");
+const { kiemTraDangNhap, taoToken, xoaBoNhoTaiKhoan } = require("../middleware/auth");
+const { datPhaiDoiMatKhau } = require("../services/doiMatKhauLanDau");
 
+const { kiemTraMatKhau, bamMatKhau, soKhopMatKhau } = require("../services/matKhau");
 const router = express.Router();
 
 // Lấy thông tin tài khoản
@@ -51,14 +53,22 @@ router.put("/", kiemTraDangNhap, async function(req, res) {
       });
     }
 
-    const emailMoi = email.trim();
+    // Email lưu chữ thường để đăng nhập không phân biệt hoa/thường.
+    const emailMoi = email.trim().toLowerCase();
     const hoTenMoi = ho_ten.trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailMoi) || emailMoi.length > 150) {
+      return res.status(400).json({ message: "Email không đúng định dạng (tối đa 150 ký tự)." });
+    }
+    if (hoTenMoi.length > 100) {
+      return res.status(400).json({ message: "Họ tên tối đa 100 ký tự." });
+    }
 
     const [emailTrung] = await db.query(
       `
                 SELECT id
                 FROM nguoi_dung
-                WHERE email = ?
+                WHERE LOWER(email) = ?
                 AND id <> ?
             `,
       [emailMoi, req.nguoiDung.id],
@@ -81,6 +91,7 @@ router.put("/", kiemTraDangNhap, async function(req, res) {
             `,
       [hoTenMoi, emailMoi, req.nguoiDung.id],
     );
+    xoaBoNhoTaiKhoan(req.nguoiDung.id);
 
     res.json({
       message: "Cập nhật thông tin thành công",
@@ -106,15 +117,22 @@ router.put("/mat-khau", kiemTraDangNhap, async function(req, res) {
       });
     }
 
-    if (mat_khau_moi.length < 6) {
+    const loiMatKhau = kiemTraMatKhau(mat_khau_moi);
+    if (loiMatKhau) {
       return res.status(400).json({
-        message: "Mật khẩu mới phải có ít nhất 6 ký tự",
+        message: loiMatKhau,
+      });
+    }
+
+    if (mat_khau_moi === mat_khau_cu) {
+      return res.status(400).json({
+        message: "Mật khẩu mới phải khác mật khẩu hiện tại.",
       });
     }
 
     const [rows] = await db.query(
       `
-                SELECT mat_khau
+                SELECT id, ho_ten, email, vai_tro, mat_khau
                 FROM nguoi_dung
                 WHERE id = ?
             `,
@@ -127,7 +145,7 @@ router.put("/mat-khau", kiemTraDangNhap, async function(req, res) {
       });
     }
 
-    if (rows[0].mat_khau !== mat_khau_cu) {
+    if (!(await soKhopMatKhau(mat_khau_cu, rows[0].mat_khau)).hopLe) {
       return res.status(400).json({
         message: "Mật khẩu cũ không đúng",
       });
@@ -141,11 +159,26 @@ router.put("/mat-khau", kiemTraDangNhap, async function(req, res) {
                     ngay_sua = CURRENT_TIMESTAMP
                 WHERE id = ?
             `,
-      [mat_khau_moi, req.nguoiDung.id],
+      [await bamMatKhau(mat_khau_moi), req.nguoiDung.id],
     );
+
+    // Đã đổi mật khẩu tạm thời: bỏ cờ và cấp token đăng nhập đầy đủ.
+    await datPhaiDoiMatKhau(req.nguoiDung.id, false);
+    const taiKhoan = rows[0];
 
     res.json({
       message: "Đổi mật khẩu thành công",
+      ...(req.nguoiDung.phai_doi_mat_khau
+        ? {
+          token: taoToken(taiKhoan),
+          nguoi_dung: {
+            id: taiKhoan.id,
+            ho_ten: taiKhoan.ho_ten,
+            email: taiKhoan.email,
+            vai_tro: taiKhoan.vai_tro,
+          },
+        }
+        : {}),
     });
   } catch (error) {
     console.error("PUT /api/tai-khoan/mat-khau:", error);
@@ -158,49 +191,5 @@ router.put("/mat-khau", kiemTraDangNhap, async function(req, res) {
 });
 
 /* Lấy danh sách người phỏng vấn */
-
-router.get(
-  "/nguoi-phong-van",
-  kiemTraDangNhap,
-  async function(req, res) {
-    try {
-      const [rows] = await db.query(`
-                SELECT
-                    id,
-                    ho_ten,
-                    email,
-                    vai_tro
-                FROM nguoi_dung
-                WHERE LOWER(
-                    REPLACE(
-                        REPLACE(TRIM(vai_tro), ' ', '_'),
-                        '-',
-                        '_'
-                    )
-                ) IN (
-                    'admin',
-                    'manager',
-                    'interview',
-                    'interviewer',
-                    'nguoi_phong_van'
-                )
-                ORDER BY ho_ten ASC
-            `);
-
-      res.json(rows);
-
-    } catch (error) {
-      console.error(
-        "Lỗi lấy danh sách người phỏng vấn:",
-        error
-      );
-
-      res.status(500).json({
-        message: "Không lấy được danh sách người phỏng vấn",
-        error: error.message
-      });
-    }
-  }
-);
 
 module.exports = router;

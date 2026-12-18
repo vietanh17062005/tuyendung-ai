@@ -1,8 +1,10 @@
+/* Giao diện dùng chung: menu bên trái, phần đầu trang, giao diện điện thoại. */
+
 /* Đồng bộ thanh điều hướng theo Dashboard */
 
 .menu, .dashboard-sidebar {
   background: #fff !important;
-  border-right: 1px solid #dbe3ee !important;
+  border-right: 1px solid #e4e8f2 !important;
   color: #52647f !important;
   box-shadow: none !important;
 }
@@ -39,14 +41,14 @@
   display: grid;
   place-items: center;
   border-radius: 13px;
-  background: linear-gradient(145deg,#785cff,#2164ed) !important;
+  background: linear-gradient(145deg,#785cff,#4a68ee) !important;
   color: #fff;
   font-size: 23px;
   font-weight: 800;
 }
 
 .menu .logo-title, .dashboard-sidebar .logo-title {
-  color: #101a31 !important;
+  color: #1b2236 !important;
   font-size: 16px !important;
   font-weight: 700;
   line-height: 1.3;
@@ -85,18 +87,18 @@
 }
 
 .menu .menu-list a:hover, .dashboard-sidebar .menu-list a:hover {
-  background: #f1f6ff !important;
-  color: #2058dd !important;
+  background: #eef2ff !important;
+  color: #3b55d9 !important;
 }
 
 .menu .menu-list a.active, .dashboard-sidebar .menu-list a.active {
-  background: #eef5ff !important;
-  color: #2058dd !important;
+  background: #eef2ff !important;
+  color: #3b55d9 !important;
 }
 
 /* Trang dùng layout sidebar cố định */
 
-body:has(.dashboard-sidebar) .app, body:has(.dashboard-sidebar) .main-content {
+body:has(.dashboard-sidebar) .app {
   margin-left: 275px !important;
 }
 
@@ -144,20 +146,20 @@ body:has(.dashboard-sidebar) .app, body:has(.dashboard-sidebar) .main-content {
     font-size: 12px !important;
   }
 
-  body:has(.dashboard-sidebar) .app, body:has(.dashboard-sidebar) .main-content {
+  body:has(.dashboard-sidebar) .app {
     margin-left: 0 !important;
   }
 }
 
-/* Đồng bộ typography theo Dashboard (Inter) trên tất cả trang */
+/* Đồng bộ typography theo Dashboard (Be Vietnam Pro) trên tất cả trang */
 
 html, body, button, input, select, textarea {
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
 }
 
 body {
-  color: #0f172a;
-  background: #f8fafc;
+  color: #1b2236;
+  background: #f6f8fd;
 }
 
 .noi-dung > .topbar:not(.header-chung) {
@@ -167,7 +169,7 @@ body {
   min-height: 100px;
   margin: 0 -38px 34px;
   padding: 18px 38px;
-  border-bottom: 1px solid #dbe3ee;
+  border-bottom: 1px solid #e4e8f2;
   background: #fff;
 }
 
@@ -232,17 +234,17 @@ body {
 }
 
 .menu .logo-title, .dashboard-sidebar .logo-title {
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
 }
 
-main h1, .noi-dung h1, .main-content h1, .app h1 {
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+main h1, .noi-dung h1, .app h1 {
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
   font-weight: 750;
   letter-spacing: -.65px;
 }
 
 main h2, main h3, .modal h2, .modal-card h2 {
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
 }
 
 /* Thanh công cụ chung theo Dashboard */
@@ -257,7 +259,7 @@ main h2, main h3, .modal h2, .modal-card h2 {
 
 .shared-dashboard-actions .shared-ai-btn, .shared-dashboard-actions .shared-bell-btn {
   min-height: 40px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e7eaf3;
   border-radius: 10px;
   display: inline-flex;
   align-items: center;
@@ -265,8 +267,8 @@ main h2, main h3, .modal h2, .modal-card h2 {
   gap: 8px;
   padding: 9px 13px;
   background: #fff;
-  color: #334155;
-  font: 600 13px Inter, sans-serif;
+  color: #3a4560;
+  font: 600 13px 'Be Vietnam Pro',sans-serif;
   cursor: pointer;
   text-decoration: none;
   transition: background .15s,border-color .15s;
@@ -280,7 +282,7 @@ main h2, main h3, .modal h2, .modal-card h2 {
   background: linear-gradient(110deg, #8559f7, #5d5af5);
   color: #fff;
   gap: 9px;
-  font: 700 14px Inter, sans-serif;
+  font: 700 14px 'Be Vietnam Pro',sans-serif;
 }
 
 .shared-dashboard-actions .shared-ai-btn:hover {
@@ -288,17 +290,12 @@ main h2, main h3, .modal h2, .modal-card h2 {
 }
 
 .shared-dashboard-actions .shared-bell-btn {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  padding: 8px;
-  border-radius: 10px;
   font-size: 21px;
 }
 
 .shared-dashboard-actions .shared-bell-btn:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: #f2f4fa;
+  border-color: #d7dcea;
 }
 
 .shared-ai-overlay {
@@ -323,7 +320,7 @@ main h2, main h3, .modal h2, .modal-card h2 {
   display: flex;
   flex-direction: column;
   background: #fff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e7eaf3;
   border-radius: 18px;
   box-shadow: 0 24px 70px #0f172a35;
   overflow: hidden;
@@ -341,25 +338,25 @@ main h2, main h3, .modal h2, .modal-card h2 {
 .shared-ai-head h2 {
   margin: 0 0 5px;
   font-size: 20px;
-  color: #0f172a;
+  color: #1b2236;
 }
 
 .shared-ai-head p {
   margin: 0;
-  color: #64748b;
+  color: #6b7489;
   font-size: 13px;
   line-height: 1.5;
 }
 
 .shared-ai-close {
   border: 0;
-  background: #f1f5f9;
+  background: #f2f4fa;
   border-radius: 9px;
   width: 34px;
   height: 34px;
   font-size: 22px;
   cursor: pointer;
-  color: #475569;
+  color: #4b556d;
 }
 
 .shared-ai-messages {
@@ -375,8 +372,8 @@ main h2, main h3, .modal h2, .modal-card h2 {
   margin: 0 0 12px;
   padding: 11px 13px;
   border-radius: 12px;
-  background: #f1f5f9;
-  color: #334155;
+  background: #f2f4fa;
+  color: #3a4560;
   font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -385,8 +382,8 @@ main h2, main h3, .modal h2, .modal-card h2 {
 
 .shared-ai-message.user {
   margin-left: auto;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #eef2ff;
+  color: #3b55d9;
 }
 
 .shared-ai-error {
@@ -409,18 +406,18 @@ main h2, main h3, .modal h2, .modal-card h2 {
   max-height: 130px;
   resize: vertical;
   padding: 12px;
-  border: 1px solid #dbe3ee;
+  border: 1px solid #e4e8f2;
   border-radius: 10px;
-  font: 14px Inter,sans-serif;
+  font: 14px 'Be Vietnam Pro',sans-serif;
 }
 
 .shared-ai-form button {
   border: 0;
   border-radius: 10px;
   padding: 0 16px;
-  background: #2563eb;
+  background: #4a68ee;
   color: white;
-  font: 600 13px Inter,sans-serif;
+  font: 600 13px 'Be Vietnam Pro',sans-serif;
   cursor: pointer;
 }
 
@@ -466,13 +463,13 @@ main h2, main h3, .modal h2, .modal-card h2 {
   padding: 5px 8px;
   border-radius: 11px;
   cursor: pointer;
-  color: #334155;
+  color: #3a4560;
   font: inherit;
 }
 
 .shared-account-btn:hover,.shared-account-btn[aria-expanded="true"] {
-  background: #f1f5f9;
-  border-color: #e2e8f0;
+  background: #f2f4fa;
+  border-color: #e7eaf3;
 }
 
 .shared-account-avatar {
@@ -481,8 +478,8 @@ main h2, main h3, .modal h2, .modal-card h2 {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: #dbeafe;
-  color: #2563eb;
+  background: #e0e7ff;
+  color: #4a68ee;
   font-weight: 750;
 }
 
@@ -500,12 +497,12 @@ main h2, main h3, .modal h2, .modal-card h2 {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  color: #0f172a;
+  color: #1b2236;
 }
 
 .shared-account-label small {
   font-size: 10px;
-  color: #64748b;
+  color: #6b7489;
 }
 
 .shared-account-menu {
@@ -515,7 +512,7 @@ main h2, main h3, .modal h2, .modal-card h2 {
   right: 0;
   width: 245px;
   padding: 7px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e7eaf3;
   border-radius: 13px;
   background: #fff;
   box-shadow: 0 14px 35px rgba(15,23,42,.14);
@@ -530,18 +527,18 @@ main h2, main h3, .modal h2, .modal-card h2 {
   flex-direction: column;
   gap: 5px;
   padding: 11px 12px 13px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e7eaf3;
   margin-bottom: 5px;
 }
 
 .shared-account-summary strong {
   font-size: 13px;
-  color: #0f172a;
+  color: #1b2236;
   overflow-wrap: anywhere;
 }
 
 .shared-account-summary small {
-  color: #64748b;
+  color: #6b7489;
   font-size: 11px;
   overflow-wrap: anywhere;
 }
@@ -555,16 +552,16 @@ main h2, main h3, .modal h2, .modal-card h2 {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #334155;
-  font: 500 13px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color: #3a4560;
+  font: 500 13px 'Be Vietnam Pro',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
 
 .shared-account-menu a:hover,.shared-account-menu button:hover {
-  background: #f1f5f9;
-  color: #1d4ed8;
+  background: #f2f4fa;
+  color: #3b55d9;
 }
 
 .shared-account-menu .shared-account-logout {
@@ -612,18 +609,18 @@ main h2, main h3, .modal h2, .modal-card h2 {
   border-radius: 18px;
   padding: 28px;
   box-shadow: 0 24px 80px rgba(15,23,42,.24);
-  color: #172033;
+  color: #1b2236;
 }
 
 .shared-account-dialog h2 {
   font-size: 22px;
   margin: 0 36px 6px 0;
-  color: #172033;
+  color: #1b2236;
 }
 
 .shared-account-dialog>div>p {
   margin: 0 0 22px;
-  color: #64748b;
+  color: #6b7489;
   font-size: 14px;
 }
 
@@ -632,13 +629,13 @@ main h2, main h3, .modal h2, .modal-card h2 {
   right: 16px;
   top: 14px;
   border: 0;
-  background: #f1f5f9;
+  background: #f2f4fa;
   border-radius: 9px;
   width: 34px;
   height: 34px;
   font-size: 24px;
   cursor: pointer;
-  color: #475569;
+  color: #4b556d;
 }
 
 .shared-account-dialog form {
@@ -651,29 +648,29 @@ main h2, main h3, .modal h2, .modal-card h2 {
   gap: 7px;
   font-size: 13px;
   font-weight: 600;
-  color: #334155;
+  color: #3a4560;
 }
 
 .shared-account-dialog input {
   box-sizing: border-box;
   width: 100%;
   min-height: 42px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #d7dcea;
   border-radius: 9px;
   padding: 10px 12px;
   font: inherit;
-  color: #0f172a;
+  color: #1b2236;
   background: #fff;
 }
 
 .shared-account-dialog input:focus {
-  outline: 2px solid #bfdbfe;
-  border-color: #3b82f6;
+  outline: 2px solid #c7d2fe;
+  border-color: #6c80f5;
 }
 
 .shared-account-dialog input[readonly] {
-  background: #f8fafc;
-  color: #64748b;
+  background: #f6f8fd;
+  color: #6b7489;
 }
 
 .shared-account-message {
@@ -695,18 +692,18 @@ main h2, main h3, .modal h2, .modal-card h2 {
 }
 
 .shared-modal-actions button {
-  border: 1px solid #cbd5e1;
+  border: 1px solid #d7dcea;
   border-radius: 9px;
   padding: 10px 15px;
   background: #fff;
-  color: #334155;
+  color: #3a4560;
   font-weight: 600;
   cursor: pointer;
 }
 
 .shared-modal-actions button[type=submit] {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: #4a68ee;
+  border-color: #4a68ee;
   color: #fff;
 }
 
@@ -718,12 +715,12 @@ main h2, main h3, .modal h2, .modal-card h2 {
   background: transparent;
   padding: 11px 14px;
   font: inherit;
-  color: #334155;
+  color: #3a4560;
   cursor: pointer;
 }
 
 .shared-account-menu>button:hover {
-  background: #f1f5f9;
+  background: #f2f4fa;
 }
 
 @media (max-width:640px) {
@@ -754,10 +751,10 @@ main h2, main h3, .modal h2, .modal-card h2 {
   min-width: 42px;
   height: 40px;
   padding: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e7eaf3;
   border-radius: 10px;
   background: #fff;
-  color: #334155;
+  color: #3a4560;
   cursor: pointer;
 }
 
@@ -789,7 +786,7 @@ main h2, main h3, .modal h2, .modal-card h2 {
   right: 0;
   width: min(340px,calc(100vw - 28px));
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e7eaf3;
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 18px 48px rgba(15,23,42,.18);
@@ -805,12 +802,12 @@ main h2, main h3, .modal h2, .modal-card h2 {
 
 .shared-notification-heading strong {
   font-size: 14px;
-  color: #0f172a;
+  color: #1b2236;
 }
 
 .shared-notification-heading span {
   font-size: 11px;
-  color: #64748b;
+  color: #6b7489;
 }
 
 .shared-notification-list {
@@ -824,7 +821,7 @@ main h2, main h3, .modal h2, .modal-card h2 {
   gap: 6px;
   padding: 12px;
   border-radius: 9px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f2f4fa;
 }
 
 .shared-notification-item:last-child {
@@ -834,46 +831,324 @@ main h2, main h3, .modal h2, .modal-card h2 {
 .shared-notification-item strong {
   font-size: 12px;
   line-height: 1.45;
-  color: #334155;
+  color: #3a4560;
   font-weight: 600;
 }
 
 .shared-notification-item span {
   font-size: 10px;
-  color: #94a3b8;
+  color: #9aa3b5;
 }
 
 .shared-notification-empty {
   margin: 0;
   padding: 20px 12px;
   text-align: center;
-  color: #94a3b8;
+  color: #9aa3b5;
   font-size: 12px;
 }
 
-/* Trạng thái loading hiển thị ngay trên nút đang thực hiện yêu cầu */
-
-button.nut-dang-tai, input.nut-dang-tai {
-  opacity: .82;
-  cursor: wait !important;
-  pointer-events: none;
+/* ===== Phần đầu trang ===== */
+.noi-dung:has(> .topbar.header-chung) {
+  padding-top: 0;
+  background: #f7f9fc;
 }
 
-button.nut-dang-tai::before {
-  content: '';
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  margin-right: 7px;
-  vertical-align: -1px;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: nutDangTaiSpin .7s linear infinite;
+.noi-dung > .topbar.header-chung {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #e4e8f2;
+  background: #fff;
 }
 
-@keyframes nutDangTaiSpin {
-  to {
-    transform: rotate(360deg);
+.noi-dung > .topbar.header-chung {
+  min-height: 90px;
+  margin: 0 -38px 30px;
+  padding: 14px 34px;
+  gap: 20px;
+}
+
+.header-chung-title {
+  min-width: 180px;
+  text-align: left !important;
+}
+
+.header-chung-title p {
+  margin: 0 0 5px;
+  color: #8a9bb5;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.header-chung-title h1 {
+  margin: 0;
+  font-size: 25px;
+  letter-spacing: normal;
+}
+
+.noi-dung > .topbar.header-chung .header-chung-actions {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+  margin-left: auto;
+  right: auto;
+  flex-wrap: nowrap;
+}
+
+.header-chung-search {
+  flex: 0 1 410px;
+  min-width: 160px;
+}
+
+.header-chung-search .tim-kiem,
+.header-chung-search .tim-kiem-topbar {
+  display: flex;
+  width: 100%;
+  height: 42px;
+  padding: 0 13px;
+  border-radius: 10px;
+}
+
+@media (max-width: 1200px) {
+  .noi-dung > .topbar.header-chung {
+    margin-right: -24px;
+    margin-left: -24px;
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+}
+
+@media (max-width: 750px) {
+  .noi-dung > .topbar.header-chung {
+    min-height: 76px;
+    margin: 0 -16px 24px;
+    padding: 13px 16px;
+    gap: 10px;
+  }
+
+  .header-chung-title {
+    min-width: 0;
+  }
+
+  .noi-dung > .topbar.header-chung.account-page-header .header-chung-title {
+    position: static;
+    width: auto;
+    max-width: none;
+    transform: none;
+    text-align: left;
+  }
+
+  .header-chung-title h1 {
+    font-size: 21px;
+  }
+
+  .noi-dung > .topbar.header-chung .header-chung-actions {
+    gap: 8px;
+  }
+
+  .header-chung-search {
+    flex-basis: 210px;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .noi-dung > .topbar.header-chung {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .noi-dung > .topbar.header-chung .header-chung-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .header-chung-search {
+    flex: 1 1 auto;
+  }
+}
+/* Nút do chung.js chèn vào (trang Quản lý tài khoản) dùng cùng kích thước với các trang khác. */
+
+.noi-dung > .topbar.header-chung .header-chung-actions.shared-dashboard-actions {
+  gap: 12px;
+}
+
+.noi-dung > .topbar.header-chung .shared-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(110deg, #8559f7, #5d5af5);
+  color: #fff;
+  font: 700 13px 'Be Vietnam Pro',sans-serif;
+  white-space: nowrap;
+}
+
+.noi-dung > .topbar.header-chung .shared-bell-btn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border: 1px solid #e4e8f2;
+  border-radius: 10px;
+  background: #fff;
+  color: #435673;
+  font-size: 19px;
+}
+
+/* Gợi ý quy tắc mật khẩu trong hộp thoại đổi mật khẩu dùng chung */
+.shared-account-hint {
+  margin: -4px 0 0;
+  color: #6b7489;
+  font-size: 12px;
+}
+
+/* ===== Màn hình nhỏ ===== */
+@media (max-width: 750px) {
+  body {
+    font-size: 14px;
+  }
+
+  .noi-dung,
+  .app {
+    min-width: 0;
+    padding: 16px !important;
+  }
+
+  .khung {
+    flex-direction: column;
+  }
+
+  .noi-dung,
+  .app,
+  .bang-container,
+  .table-container,
+  .table-wrap,
+  .table-scroll {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  img,
+  video,
+  canvas,
+  iframe {
+    max-width: 100%;
+  }
+
+  img,
+  video {
+    height: auto;
+  }
+
+  .topbar,
+  .top,
+  .toolbar,
+  .thanh-cong-cu {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .noi-dung h1,
+  .app h1 {
+    font-size: clamp(20px, 5vw, 24px);
+    line-height: 1.25;
+  }
+
+  .noi-dung h2,
+  .app h2 {
+    font-size: clamp(16px, 4vw, 20px);
+    line-height: 1.3;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-size: 14px;
+  }
+
+  .menu .menu-list,
+  .dashboard-sidebar .menu-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+
+  .menu .menu-list a,
+  .dashboard-sidebar .menu-list a {
+    flex: 0 0 auto;
+    font-size: 12px !important;
+  }
+
+  .table-container,
+  .bang-container,
+  .table-wrap,
+  .table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    min-width: 680px;
+  }
+
+  .topbar,
+  .top,
+  .actions,
+  .toolbar,
+  .thanh-cong-cu {
+    gap: 10px;
+  }
+
+  .modal-box,
+  .modal-card {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+
+  .dashboard-dot-frame-wrap {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+  }
+}
+
+@media (max-width: 480px) {
+  .noi-dung,
+  .app {
+    padding: 12px !important;
+  }
+
+  .loi-chao h2,
+  .section-title,
+  .title {
+    font-size: 19px;
+  }
+
+  .modal {
+    padding: 10px !important;
+  }
+
+  .modal-box,
+  .modal-card {
+    padding: 16px;
+    border-radius: 12px;
   }
 }

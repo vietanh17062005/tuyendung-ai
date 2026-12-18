@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trang chủ – TuyenCV</title>
+  <link rel="icon" type="image/png" href="/shared/favicon.png">
+  <meta name="description" content="Danh sách các đợt tuyển dụng đang mở và đã kết thúc, cập nhật liên tục." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/shared/giao-dien.css?v=20261218w">
+  <link rel="stylesheet" href="/trang-chu/trang-chu.css?v=20261218w">
+</head>
+
+<body class="tc-body">
+  <!-- Thanh trên cùng -->
+  <header class="tc-dau">
+    <div class="tc-khung tc-dau-trong">
+      <a class="tc-logo" href="/" aria-label="TuyenCV – Trang chủ">
+        <span class="tc-logo-icon"><img class="logo-anh" src="/shared/logo-tuyencv.png" alt="" width="40"
+            height="40"></span>
+        <span class="tc-logo-chu">Tuyen<span class="logo-cv">CV</span></span>
+      </a>
+
+
+      <div class="tc-tai-khoan">
+        <button type="button" class="tc-nut-dang-nhap" id="nutMoDangNhap"><svg class="gd-icon" viewBox="0 0 24 24"
+            aria-hidden="true">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+            <path d="m10 17 5-5-5-5" />
+            <path d="M15 12H3" />
+          </svg><span>Đăng nhập</span></button>
+        <a class="tc-nut-dang-nhap" id="nutVaoHeThong" href="/dashboard/" hidden><svg class="gd-icon"
+            viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+            <rect x="3" y="16" width="7" height="5" rx="1.5" />
+          </svg><span class="tc-chu-dai">Vào trang quản lý</span><span class="tc-chu-ngan">Quản lý</span></a>
+        <button type="button" class="tc-nut-dang-nhap tc-nut-dang-xuat" id="nutDangXuat" title="Đăng xuất"
+          aria-label="Đăng xuất" hidden><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <path d="m16 17 5-5-5-5" />
+            <path d="M21 12H9" />
+          </svg><span>Đăng xuất</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Tìm kiếm + danh mục + banner -->
+    <section class="tc-hero">
+      <div class="tc-khung">
+        <form class="tc-tim" id="formTim" role="search">
+          <label class="tc-tim-o">
+            <svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input type="search" id="oTim" placeholder="Tìm đợt tuyển dụng, vị trí..." aria-label="Tìm đợt tuyển dụng"
+              autocomplete="off" />
+          </label>
+          <button type="submit" class="tc-tim-nut"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg><span>Tìm kiếm</span></button>
+        </form>
+
+        <div class="tc-hero-luoi">
+          <!-- Danh mục lọc nhanh -->
+          <nav class="tc-danh-muc" aria-label="Danh mục đợt tuyển dụng">
+            <button type="button" data-loc-nhanh=""><span>Tất cả đợt tuyển dụng</span><b data-dem="">–</b><svg
+                class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg></button>
+            <button type="button" data-loc-nhanh="dang_tuyen"><span>Đang tuyển</span><b data-dem="dang_tuyen">–</b><svg
+                class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg></button>
+            <button type="button" data-loc-nhanh="sap_het_han"><span>Sắp hết hạn (trong 7 ngày)</span><b
+                data-dem="sap_het_han">–</b><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg></button>
+            <button type="button" data-loc-nhanh="moi_mo"><span>Mới mở gần đây</span><b data-dem="moi_mo">–</b><svg
+                class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg></button>
+            <button type="button" data-loc-nhanh="ket_thuc"><span>Đã kết thúc</span><b data-dem="ket_thuc">–</b><svg
+                class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg></button>
+          </nav>
+
+          <!-- Banner: các đợt đang tuyển nổi bật -->
+          <div class="tc-banner" id="banner" aria-roledescription="carousel" aria-label="Đợt tuyển dụng nổi bật">
+            <div class="tc-banner-noi-dung" id="bannerNoiDung">
+              <span class="tc-banner-nhan">Đang tuyển dụng</span>
+              <h2 id="bannerTen">Đang tải đợt tuyển dụng...</h2>
+              <ul class="tc-banner-thong-tin">
+                <li><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg><span id="bannerUngVien">–</span></li>
+                <li><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                    <path d="M16 3v4M8 3v4M3 10h18" />
+                  </svg><span id="bannerThoiGian">–</span></li>
+              </ul>
+              <span class="tc-banner-han" id="bannerHan"></span><button type="button" class="tc-banner-xem"
+                id="bannerXem">Xem chi tiết<svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg></button>
+            </div>
+            <svg class="tc-banner-minh-hoa" viewBox="0 0 320 190" aria-hidden="true">
+              <rect x="40" y="38" width="190" height="122" rx="12" fill="#fff" fill-opacity=".18" />
+              <rect x="50" y="48" width="170" height="96" rx="6" fill="#fff" />
+              <rect x="22" y="160" width="226" height="12" rx="6" fill="#fff" fill-opacity=".35" />
+              <rect x="62" y="60" width="60" height="8" rx="4" fill="#c7d2fe" />
+              <rect x="62" y="76" width="146" height="6" rx="3" fill="#eef2ff" />
+              <rect x="62" y="88" width="120" height="6" rx="3" fill="#eef2ff" />
+              <rect x="62" y="108" width="40" height="26" rx="6" fill="#ecfdf3" />
+              <rect x="108" y="108" width="40" height="26" rx="6" fill="#fff7e6" />
+              <rect x="154" y="108" width="54" height="26" rx="6" fill="#eef2ff" />
+              <g transform="translate(236 30)">
+                <rect width="74" height="44" rx="10" fill="#fff" />
+                <circle cx="18" cy="22" r="9" fill="#e0e7ff" />
+                <rect x="32" y="15" width="32" height="5" rx="2.5" fill="#c7d2fe" />
+                <rect x="32" y="25" width="22" height="5" rx="2.5" fill="#34c77b" />
+              </g>
+              <g transform="translate(248 92)">
+                <rect width="62" height="40" rx="10" fill="#fff" />
+                <path d="M14 21l5 5 10-11" stroke="#12a150" stroke-width="3" fill="none" stroke-linecap="round"
+                  stroke-linejoin="round" />
+                <rect x="34" y="17" width="20" height="5" rx="2.5" fill="#c7d2fe" />
+              </g>
+              <path d="M18 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#ffd36b" />
+            </svg>
+            <button type="button" class="tc-banner-nut la-truoc" id="bannerTruoc" aria-label="Đợt trước"><svg
+                class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m15 6-6 6 6 6" />
+              </svg></button>
+            <button type="button" class="tc-banner-nut la-sau" id="bannerSau" aria-label="Đợt tiếp theo"><svg
+                class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg></button>
+            <div class="tc-banner-cham" id="bannerCham"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Số liệu nhanh: cùng kiểu thẻ thống kê với các trang quản lý -->
+    <div class="tc-khung">
+      <section class="the tc-thong-ke" aria-label="Số liệu tuyển dụng">
+        <article class="the-item tc-tk-dang">
+          <div class="the-dau-the"><span class="the-icon"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+              </svg></span><span class="the-label">Đợt đang tuyển</span></div>
+          <strong id="soDangTuyen">–</strong>
+        </article>
+        <article class="the-item tc-tk-tong">
+          <div class="the-dau-the"><span class="the-icon"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="7" width="18" height="13" rx="2" />
+                <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <path d="M3 13h18" />
+              </svg></span><span class="the-label">Tổng số đợt tuyển dụng</span></div>
+          <strong id="soTongDot">–</strong>
+        </article>
+        <article class="the-item tc-tk-uv">
+          <div class="the-dau-the"><span class="the-icon"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg></span><span class="the-label">Ứng viên đã ứng tuyển</span></div>
+          <strong id="soUngVien">–</strong>
+        </article>
+      </section>
+    </div>
+
+    <!-- Danh sách đợt tuyển dụng -->
+    <section class="tc-muc" id="dot-tuyen">
+      <div class="tc-khung">
+        <div class="tc-khoi">
+          <div class="tc-muc-dau">
+            <div>
+              <h2>Đợt tuyển dụng nổi bật</h2>
+              <p id="moTaKetQua">Đang tải danh sách...</p>
+            </div>
+            <div class="tc-tab" role="tablist" aria-label="Lọc theo trạng thái">
+              <button type="button" class="dang-chon" data-tab="">Tất cả <b data-dem="">–</b></button>
+              <button type="button" data-tab="dang_tuyen">Đang tuyển <b data-dem="dang_tuyen">–</b></button>
+              <button type="button" data-tab="ket_thuc">Đã kết thúc <b data-dem="ket_thuc">–</b></button>
+            </div>
+          </div>
+
+          <div class="tc-sap-xep" role="group" aria-label="Sắp xếp">
+            <span class="tc-sap-xep-nhan"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 6h18M7 12h10M10 18h4" />
+              </svg>Sắp xếp:</span>
+            <button type="button" class="dang-chon" data-sap-xep="moi"><svg class="gd-icon" viewBox="0 0 24 24"
+                aria-hidden="true">
+                <path d="m5 12 5 5L20 7" />
+              </svg>Mới nhất</button>
+            <button type="button" data-sap-xep="ung_vien"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 5 5L20 7" />
+              </svg>Nhiều ứng viên</button>
+            <button type="button" data-sap-xep="han"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 5 5L20 7" />
+              </svg>Sắp hết hạn</button>
+          </div>
+
+          <div class="tc-luoi" id="luoiDot" aria-live="polite"></div>
+          <div class="tc-trong" id="khongCoKetQua" hidden>
+            <svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <strong>Không tìm thấy đợt tuyển dụng phù hợp</strong>
+            <span>Thử từ khóa khác hoặc chọn "Tất cả trạng thái".</span>
+          </div>
+          <div class="tc-trang" id="phanTrang" hidden>
+            <button type="button" id="trangTruoc" aria-label="Trang trước"><svg class="gd-icon" viewBox="0 0 24 24"
+                aria-hidden="true">
+                <path d="m15 6-6 6 6 6" />
+              </svg></button>
+            <span id="soTrang">1 / 1 trang</span>
+            <button type="button" id="trangSau" aria-label="Trang sau"><svg class="gd-icon" viewBox="0 0 24 24"
+                aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+
+  <!-- Popup bản mô tả công việc (JD) của một đợt -->
+  <div class="tc-jd-nen" id="popupJD" hidden>
+    <section class="tc-jd" role="dialog" aria-modal="true" aria-labelledby="jdTen">
+      <header class="tc-jd-dau">
+        <span class="tc-the-icon tc-jd-icon" id="jdIcon" aria-hidden="true"></span>
+        <div class="tc-jd-tieu-de">
+          <h2 id="jdTen">Đợt tuyển dụng</h2>
+          <p id="jdViTri"></p>
+        </div>
+        <button type="button" class="tc-dn-dong tc-jd-dong" id="nutDongJD" aria-label="Đóng"><svg viewBox="0 0 24 24"
+            aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg></button>
+      </header>
+      <div class="tc-jd-than" id="jdThan">
+        <div class="tc-jd-tom-tat" id="jdTomTat"></div>
+        <div id="jdNoiDung"></div>
+      </div>
+      <footer class="tc-jd-chan">
+        <span class="tc-jd-ghi-chu" id="jdGhiChu"></span>
+        <button type="button" class="tc-jd-nut-dong" id="nutDongJD2">Đóng</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Popup đăng nhập -->
+  <div class="tc-dn-nen" id="popupDangNhap" hidden>
+    <section class="tc-dn" role="dialog" aria-modal="true" aria-labelledby="tieuDeDangNhap">
+      <button type="button" class="tc-dn-dong" id="nutDongDangNhap" aria-label="Đóng"><svg viewBox="0 0 24 24"
+          aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg></button>
+
+      <div class="tc-dn-trai" aria-hidden="true">
+        <span class="tc-logo">
+          <span class="tc-logo-icon"><img class="logo-anh" src="/shared/logo-tuyencv.png" alt="" width="40"
+              height="40"></span>
+          <span class="tc-logo-chu">Tuyen<span class="logo-cv">CV</span></span>
+        </span>
+        <h2>Quản lý tuyển dụng<br />nhẹ nhàng hơn</h2>
+        <ul>
+          <li>Theo dõi mọi đợt tuyển dụng</li>
+          <li>AI phân tích và chấm điểm CV</li>
+          <li>Hẹn lịch, đánh giá phỏng vấn</li>
+        </ul>
+        <!-- Hình minh họa: màn hình + các thẻ ứng viên -->
+        <svg class="tc-dn-minh-hoa" viewBox="0 0 320 190">
+          <rect x="40" y="38" width="190" height="122" rx="12" fill="#4a68ee" />
+          <rect x="50" y="48" width="170" height="96" rx="6" fill="#fff" />
+          <rect x="22" y="160" width="226" height="12" rx="6" fill="#3447c8" />
+          <rect x="62" y="60" width="60" height="8" rx="4" fill="#c7d2fe" />
+          <rect x="62" y="76" width="146" height="6" rx="3" fill="#eef2ff" />
+          <rect x="62" y="88" width="120" height="6" rx="3" fill="#eef2ff" />
+          <rect x="62" y="108" width="40" height="26" rx="6" fill="#ecfdf3" />
+          <rect x="108" y="108" width="40" height="26" rx="6" fill="#fff7e6" />
+          <rect x="154" y="108" width="54" height="26" rx="6" fill="#eef2ff" />
+          <g transform="translate(236 30)">
+            <rect width="74" height="44" rx="10" fill="#fff" stroke="#e7eaf3" />
+            <circle cx="18" cy="22" r="9" fill="#e0e7ff" />
+            <rect x="32" y="15" width="32" height="5" rx="2.5" fill="#c7d2fe" />
+            <rect x="32" y="25" width="22" height="5" rx="2.5" fill="#34c77b" />
+          </g>
+          <g transform="translate(248 92)">
+            <rect width="62" height="40" rx="10" fill="#fff" stroke="#e7eaf3" />
+            <path d="M14 21l5 5 10-11" stroke="#12a150" stroke-width="3" fill="none" stroke-linecap="round"
+              stroke-linejoin="round" />
+            <rect x="34" y="17" width="20" height="5" rx="2.5" fill="#c7d2fe" />
+          </g>
+          <path d="M18 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#ffd36b" />
+          <circle cx="268" cy="160" r="5" fill="#c7d2fe" />
+        </svg>
+      </div>
+
+      <div class="tc-dn-phai">
+        <span class="tc-dn-icon"><svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="m3 7 9 6 9-6" />
+          </svg></span>
+        <h2 id="tieuDeDangNhap">Chào mừng trở lại!</h2>
+        <p class="tc-dn-phu">Đăng nhập để tiếp tục làm việc</p>
+
+        <form id="formDangNhap" novalidate>
+          <label class="tc-dn-truong">
+            <span>Email</span>
+            <input type="email" id="email" placeholder="Nhập email của bạn" autocomplete="email" />
+          </label>
+          <label class="tc-dn-truong">
+            <span>Mật khẩu</span>
+            <span class="tc-dn-mk">
+              <input type="password" id="matKhau" placeholder="Nhập mật khẩu" autocomplete="current-password" />
+              <button type="button" id="nutHienMatKhau" aria-label="Hiện mật khẩu"><svg viewBox="0 0 24 24"
+                  aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg></button>
+            </span>
+          </label>
+          <p class="tc-dn-loi" id="loiDangNhap" role="alert" hidden></p>
+          <button type="submit" class="tc-dn-nut" id="nutDangNhap">Đăng nhập</button>
+        </form>
+
+        <!-- Tài khoản mới đăng nhập lần đầu: bắt buộc đổi mật khẩu tạm thời -->
+        <form id="formDoiMatKhauDau" novalidate hidden>
+          <label class="tc-dn-truong">
+            <span>Mật khẩu mới</span>
+            <span class="tc-dn-mk">
+              <input type="password" id="matKhauMoiDau" placeholder="Nhập mật khẩu mới" autocomplete="new-password" />
+              <button type="button" class="tc-dn-hien-mk" data-hien-mk="matKhauMoiDau" aria-label="Hiện mật khẩu"><svg viewBox="0 0 24 24"
+                  aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg></button>
+            </span>
+          </label>
+          <label class="tc-dn-truong">
+            <span>Xác nhận mật khẩu mới</span>
+            <span class="tc-dn-mk">
+              <input type="password" id="xacNhanMatKhauDau" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password" />
+              <button type="button" class="tc-dn-hien-mk" data-hien-mk="xacNhanMatKhauDau" aria-label="Hiện mật khẩu"><svg viewBox="0 0 24 24"
+                  aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg></button>
+            </span>
+          </label>
+          <p class="tc-dn-goi-y">Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.</p>
+          <p class="tc-dn-loi" id="loiDoiMatKhauDau" role="alert" hidden></p>
+          <button type="submit" class="tc-dn-nut" id="nutDoiMatKhauDau">Đổi mật khẩu và tiếp tục</button>
+        </form>
+        <p class="tc-dn-ghi-chu">Quên mật khẩu? Vui lòng liên hệ quản trị viên.</p>
+      </div>
+    </section>
+  </div>
+
+  <script src="/shared/chung.js?v=20261218w"></script>
+  <script src="/shared/jd-xem.js?v=20261218w"></script>
+  <script src="/trang-chu/trang-chu.js?v=20261218w"></script>
+</body>
+
+</html>

@@ -2,7 +2,7 @@ const token = localStorage.getItem("token");
 const nguoiDungJSON = localStorage.getItem("nguoi_dung");
 
 if (!token || !nguoiDungJSON) {
-  window.location.href = "/login/";
+  window.location.href = "/?dang-nhap=1";
 }
 
 let nguoiDung;
@@ -13,68 +13,219 @@ try {
   localStorage.removeItem("token");
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/login/";
+  window.location.href = "/?dang-nhap=1";
 }
 
 if (!nguoiDung) {
   localStorage.removeItem("token");
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/login/";
+  window.location.href = "/?dang-nhap=1";
 }
 
 /* DOM */
-
-const tenNguoiDung = document.getElementById("tenNguoiDung");
-
-const vaiTro = document.getElementById("vaiTro");
 
 const xinChao = document.getElementById("xinChao");
 
 const moTaVaiTro = document.getElementById("moTaVaiTro");
 
-const avatar = document.getElementById("avatar");
-
-const menuNguoiDung = document.getElementById("menuNguoiDung");
-
-const taiKhoan = document.getElementById("taiKhoan");
-
-const menuTaiKhoan = document.getElementById("menuTaiKhoan");
 const locThoiGianUngVien = document.getElementById("locThoiGianUngVien");
-const khoaThongBaoDaXem = `thong_bao_da_xem_${nguoiDung.id || nguoiDung.email}`;
-const khoaLichSuHoiAI = `lich_su_chat_ai_${nguoiDung.id || nguoiDung.email}`;
-let thongBaoHienTai = [];
-let lichSuHoiAI = docLichSuHoiAI();
 
 /* Hiển thị tài khoản */
 
-tenNguoiDung.textContent = nguoiDung.ho_ten;
-
-avatar.textContent = nguoiDung.ho_ten.charAt(0).toUpperCase();
-
-vaiTro.textContent = layTenVaiTro(nguoiDung.vai_tro);
-
 xinChao.textContent = "Xin chào, " + nguoiDung.ho_ten;
+// Đổi tên trong hộp thoại tài khoản (phần đầu trang dùng chung) thì cập nhật lời chào.
+window.addEventListener("tai-khoan-cap-nhat", (event) => {
+  xinChao.textContent = "Xin chào, " + (event.detail?.ho_ten || nguoiDung.ho_ten);
+});
 
 moTaVaiTro.textContent = layMoTaVaiTro(nguoiDung.vai_tro);
 
-/* Ẩn quản lý người dùng */
-
-if (nguoiDung.vai_tro !== "admin") {
-  menuNguoiDung.style.display = "none";
-}
-
 if (!["admin", "manager"].includes(nguoiDung.vai_tro)) {
-  document.getElementById("btnTaoDotTuyen").style.display = "none";
+  // Dùng hidden: kiểu nút có display:…!important nên style.display không ẩn được.
+  const nutTaoDot = document.getElementById("btnTaoDotTuyen");
+  if (nutTaoDot) nutTaoDot.hidden = true;
 }
+
+// Bấm vào một thẻ trên Tổng quan để mở CV / lịch phỏng vấn của ứng viên ngay tại trang này (popup).
+function ganLienKetUngVien(phanTu, dotTuyenId, ungVienId, xem, nhan) {
+  if (!dotTuyenId || !ungVienId) return;
+  ganBamDuoc(phanTu, nhan, () => moPopupUngVien(dotTuyenId, ungVienId, xem));
+}
+
+function ganBamDuoc(phanTu, nhan, mo) {
+  phanTu.classList.add("the-bam-duoc");
+  phanTu.setAttribute("role", "button");
+  phanTu.tabIndex = 0;
+  phanTu.setAttribute("aria-label", nhan);
+  phanTu.addEventListener("click", mo);
+  phanTu.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      mo();
+    }
+  });
+}
+
+/* Xem lịch phỏng vấn (chỉ xem) */
+const modalXemLich = document.getElementById("modalXemLich");
+let lichDangXem = null;
+
+function moXemLichPhongVan(lichTomTat) {
+  lichDangXem = lichTomTat;
+  const trangThai = document.getElementById("trangThaiXemLich");
+  const chiTiet = document.getElementById("chiTietXemLich");
+  document.getElementById("phuDeXemLich").textContent = lichTomTat.ten_ung_vien || "";
+  trangThai.textContent = "Đang tải lịch phỏng vấn...";
+  trangThai.classList.remove("xem-lich-canh-bao");
+  trangThai.hidden = false;
+  chiTiet.hidden = true;
+  chiTiet.replaceChildren();
+  document.getElementById("btnXemCVTuLich").hidden = !(lichTomTat.dot_tuyen_id && lichTomTat.ung_vien_id);
+  modalXemLich.classList.add("hien");
+  modalXemLich.setAttribute("aria-hidden", "false");
+  taiChiTietLich(lichTomTat);
+}
+
+async function taiChiTietLich(lichTomTat) {
+  const trangThai = document.getElementById("trangThaiXemLich");
+  let lich = lichTomTat;
+  try {
+    const response = await fetch(`/api/phong-van/${encodeURIComponent(lichTomTat.id)}?xem=1`, {
+      headers: { Authorization: "Bearer " + token },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) { dangXuat(); return; }
+    if (!response.ok) throw new Error(data.message || "Không tải được lịch phỏng vấn.");
+    lich = { ...lichTomTat, ...data };
+  } catch (error) {
+    console.error(error);
+    trangThai.textContent = error.message || "Không thể kết nối đến máy chủ.";
+    return;
+  }
+  if (lichDangXem?.id !== lichTomTat.id) return;
+  hienChiTietLich(lich);
+}
+
+function hienChiTietLich(lich) {
+  const chiTiet = document.getElementById("chiTietXemLich");
+  const ngay = new Date(lich.thoi_gian || lich.bat_dau);
+  const thoiGian = Number.isNaN(ngay.getTime())
+    ? "Chưa xác định"
+    : ngay.toLocaleString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const TRANG_THAI = { da_len_lich: "Đã lên lịch", da_xac_nhan: "Đã xác nhận", da_phong_van: "Đã phỏng vấn", huy: "Đã hủy" };
+  const dong = [
+    ["Ứng viên", lich.ten_ung_vien],
+    ["Đợt tuyển dụng", lich.ten_dot_tuyen],
+    ["Thời gian", thoiGian],
+    ["Hình thức", layTenHinhThuc(lich.hinh_thuc)],
+    ["Địa điểm / Link", lich.dia_diem],
+    ["Người phỏng vấn", lich.ten_nguoi_phong_van],
+    ["Trạng thái", TRANG_THAI[lich.trang_thai] || lich.trang_thai],
+    ["Ghi chú", lich.ghi_chu],
+  ];
+  chiTiet.replaceChildren();
+  dong.forEach(([nhan, giaTri]) => {
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    dt.textContent = nhan;
+    const chu = String(giaTri ?? "").trim();
+    if (/^https?:\/\/\S+$/i.test(chu)) {
+      const a = document.createElement("a");
+      a.href = chu; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = chu;
+      dd.appendChild(a);
+    } else {
+      dd.textContent = chu || "Chưa cập nhật";
+      if (!chu) dd.className = "xem-lich-trong";
+    }
+    chiTiet.append(dt, dd);
+  });
+  const trangThai = document.getElementById("trangThaiXemLich");
+  // Người phỏng vấn xem lịch không được giao cho mình: vẫn xem đủ thông tin, kèm lời nhắc.
+  const khongDuocPhanCong = lich.duoc_phan_cong === false;
+  trangThai.textContent = "Bạn không được phân công phỏng vấn ứng viên này.";
+  trangThai.classList.toggle("xem-lich-canh-bao", khongDuocPhanCong);
+  trangThai.hidden = !khongDuocPhanCong;
+  chiTiet.hidden = false;
+}
+
+function dongXemLich() {
+  lichDangXem = null;
+  modalXemLich.classList.remove("hien");
+  modalXemLich.setAttribute("aria-hidden", "true");
+}
+
+document.getElementById("btnDongXemLich").addEventListener("click", dongXemLich);
+document.getElementById("btnDongXemLich2").addEventListener("click", dongXemLich);
+modalXemLich.addEventListener("click", (event) => { if (event.target === modalXemLich) dongXemLich(); });
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && modalXemLich.classList.contains("hien")) dongXemLich(); });
+document.getElementById("btnXemCVTuLich").addEventListener("click", () => {
+  const lich = lichDangXem;
+  if (!lich) return;
+  dongXemLich();
+  moPopupUngVien(lich.dot_tuyen_id, lich.ung_vien_id, "cv");
+});
+
+/* Popup CV / lịch phỏng vấn: dùng lại đúng popup của trang Quản lý tuyển dụng qua khung nhúng */
+const modalUngVienDashboard = document.getElementById("modalUngVienDashboard");
+const iframeUngVienDashboard = document.getElementById("iframeUngVienDashboard");
+let popupUngVienSanSang = false;
+let yeuCauMoUngVien = null;
+
+function napPopupUngVien() {
+  if (iframeUngVienDashboard.dataset.daNap) return;
+  iframeUngVienDashboard.dataset.daNap = "1";
+  iframeUngVienDashboard.src = "/dot-tuyen/?embed=1&popup=ung_vien";
+}
+
+function moPopupUngVien(dotTuyenId, ungVienId, xem) {
+  napPopupUngVien();
+  modalUngVienDashboard.classList.remove("da-mo");
+  modalUngVienDashboard.classList.add("hien");
+  modalUngVienDashboard.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+  const yeuCau = { type: "tuyendung-ai-open-candidate", dot: Number(dotTuyenId), ung_vien: Number(ungVienId), xem };
+  if (popupUngVienSanSang) iframeUngVienDashboard.contentWindow.postMessage(yeuCau, window.location.origin);
+  else yeuCauMoUngVien = yeuCau;
+}
+
+function dongPopupUngVien() {
+  modalUngVienDashboard.classList.remove("hien", "da-mo");
+  modalUngVienDashboard.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+}
+
+window.addEventListener("message", (event) => {
+  if (event.origin !== window.location.origin || event.source !== iframeUngVienDashboard.contentWindow) return;
+  const loai = event.data?.type;
+  if (loai === "tuyendung-ai-candidate-popup-ready") {
+    popupUngVienSanSang = true;
+    if (yeuCauMoUngVien) {
+      iframeUngVienDashboard.contentWindow.postMessage(yeuCauMoUngVien, window.location.origin);
+      yeuCauMoUngVien = null;
+    }
+  } else if (loai === "tuyendung-ai-candidate-popup-opened") {
+    modalUngVienDashboard.classList.add("da-mo");
+    iframeUngVienDashboard.focus();
+  } else if (loai === "tuyendung-ai-close-candidate-popup") {
+    dongPopupUngVien();
+    layDuLieuDashboard();
+  }
+});
+
+// Nạp sẵn khung nhúng sau khi Tổng quan đã hiển thị để lần bấm đầu tiên mở nhanh.
+window.addEventListener("load", () => setTimeout(napPopupUngVien, 1500));
 
 /* Mở đợt tuyển dụng ngay trên Dashboard bằng đúng biểu mẫu hiện có */
 const modalTaoDotDashboard = document.getElementById("modalTaoDotDashboard");
 const iframeTaoDotDashboard = document.getElementById("iframeTaoDotDashboard");
 let formDotDashboardDaSanSang = false;
 // Nạp sẵn biểu mẫu khi Dashboard mở để tránh hiện nền tối trong lúc iframe tải.
-iframeTaoDotDashboard.src = "/dot-tuyen/?tao=1&embed=1";
-iframeTaoDotDashboard.style.visibility = "visible";
+// Chỉ Admin/Quản lý mới mở được đợt tuyển dụng mới nên chỉ nạp khung này cho hai vai trò đó.
+if (["admin", "manager"].includes(nguoiDung?.vai_tro)) {
+  iframeTaoDotDashboard.src = "/dot-tuyen/?tao=1&embed=1";
+  iframeTaoDotDashboard.style.visibility = "visible";
+}
 function moTaoDotDashboard() {
   modalTaoDotDashboard.classList.add("hien");
   modalTaoDotDashboard.setAttribute("aria-hidden", "false");
@@ -102,43 +253,7 @@ window.addEventListener("message", (event) => {
   }
 });
 
-/* Dropdown tài khoản */
-
-document.getElementById("tenMenuTaiKhoan").textContent = nguoiDung.ho_ten;
-
-document.getElementById("emailMenuTaiKhoan").textContent = nguoiDung.email;
-
-taiKhoan.addEventListener("click", function(event) {
-  event.stopPropagation();
-
-  menuTaiKhoan.classList.toggle("hien");
-});
-
-document.addEventListener("click", function() {
-  menuTaiKhoan.classList.remove("hien");
-});
-
-menuTaiKhoan.addEventListener("click", function(event) {
-  event.stopPropagation();
-});
-
 /* Vai trò */
-
-function layTenVaiTro(vaiTro) {
-  const danhSach = {
-    admin: "Quản trị viên",
-
-    manager: "Quản lý",
-
-    hr: "Nhân sự",
-
-    interviewer: "Người phỏng vấn",
-
-    viewer: "Người xem",
-  };
-
-  return danhSach[vaiTro] || vaiTro;
-}
 
 function layMoTaVaiTro(vaiTro) {
   const danhSach = {
@@ -149,8 +264,6 @@ function layMoTaVaiTro(vaiTro) {
     hr: "Bạn có quyền quản lý ứng viên, CV và quá trình tuyển dụng.",
 
     interviewer: "Bạn có quyền quản lý lịch phỏng vấn và đánh giá ứng viên.",
-
-    viewer: "Bạn có quyền xem các thông tin được cấp phép.",
   };
 
   return danhSach[vaiTro] || "Chào mừng bạn quay trở lại hệ thống.";
@@ -198,7 +311,8 @@ async function layDuLieuDashboard() {
     hienThiPheuTuyenDung(data);
     hienThiPhongVanSapToi(data.phong_van_sap_toi || []);
     hienThiUngVienMoi(data.ung_vien_moi || []);
-    hienThiThongBao(data.thong_bao || []);
+    // Danh sách vừa vẽ lại (tự làm mới mỗi phút / đổi bộ lọc): áp lại từ khóa đang tìm.
+    locDanhSachTongQuan(document.getElementById("timKiemTongQuan").value);
   } catch (error) {
     console.error(error);
     hienThiLoiDashboard();
@@ -290,7 +404,7 @@ function hienThiPhongVanSapToi(dsPhongVan) {
     const ngay = new Date(lich.bat_dau);
     const ngayGio = Number.isNaN(ngay.getTime())
       ? "Chưa xác định thời gian"
-      : `${ngay.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · ${ngay.toLocaleDateString("vi-VN")}`;
+      : `${ngay.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · ${ngay.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}`;
 
     hang.className = "phong-van-item";
     avatarUngVien.className = "avatar-ung-vien";
@@ -302,6 +416,7 @@ function hienThiPhongVanSapToi(dsPhongVan) {
     hinhThuc.textContent = layTenHinhThuc(lich.hinh_thuc);
     thongTin.append(ten, thoiGian);
     hang.append(avatarUngVien, thongTin, hinhThuc);
+    ganBamDuoc(hang, `Xem lịch phỏng vấn của ${lich.ten_ung_vien || "ứng viên"}`, () => moXemLichPhongVan(lich));
     container.appendChild(hang);
   });
 }
@@ -331,9 +446,10 @@ function hienThiUngVienMoi(dsUngVien) {
     trangThai.className = `nhan-trang-thai trang-thai-${String(ungVien.trang_thai || "moi").toLowerCase()}`;
     trangThai.textContent = layTenTrangThaiUngVien(ungVien.trang_thai);
     ngayTao.className = "ung-vien-moi-ngay";
-    ngayTao.textContent = Number.isNaN(ngay.getTime()) ? "" : ngay.toLocaleDateString("vi-VN");
+    ngayTao.textContent = Number.isNaN(ngay.getTime()) ? "" : ngay.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
     thongTin.append(ten, trangThai);
     the.append(avatarUngVien, thongTin, ngayTao);
+    ganLienKetUngVien(the, ungVien.dot_tuyen_id, ungVien.id, "cv", `Mở CV của ${ungVien.ho_ten || "ứng viên"}`);
     container.appendChild(the);
   });
 }
@@ -407,483 +523,17 @@ document.getElementById("timKiemTongQuan").addEventListener("input", (event) => 
   locDanhSachTongQuan(event.target.value);
 });
 
-function hienThiThongBao(danhSach) {
-  thongBaoHienTai = danhSach;
-  const daXem = new Set(layThongBaoDaXem());
-  const chuaXem = danhSach.filter((thongBao) => !daXem.has(maThongBao(thongBao)));
-  const huyHieu = document.getElementById("soThongBao");
-  const container = document.getElementById("danhSachThongBao");
-  huyHieu.textContent = chuaXem.length > 9 ? "9+" : String(chuaXem.length);
-  huyHieu.hidden = chuaXem.length === 0;
-  container.replaceChildren();
-
-  if (!danhSach.length) {
-    container.appendChild(taoThongBaoTrong("Chưa có cập nhật ứng viên gần đây."));
-    return;
-  }
-
-  danhSach.forEach((thongBao) => {
-    const hang = document.createElement("article");
-    const tieuDe = document.createElement("strong");
-    const thoiGian = document.createElement("span");
-    const ngay = new Date(String(thongBao.thoi_gian || "").replace(" ", "T"));
-    hang.className = "thong-bao-item";
-    hang.tabIndex = 0;
-    hang.setAttribute("role", "link");
-    hang.style.cursor = "pointer";
-    const denDotTuyenDung = () => { window.location.href = "/dot-tuyen/"; };
-    hang.addEventListener("click", denDotTuyenDung);
-    hang.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); denDotTuyenDung(); } });
-    tieuDe.textContent = thongBao.loai === "updated"
-      ? `${thongBao.ho_ten || "Ứng viên"} có hồ sơ vừa được cập nhật`
-      : `${thongBao.ho_ten || "Ứng viên"} vừa được thêm`;
-    thoiGian.textContent = Number.isNaN(ngay.getTime())
-      ? ""
-      : ngay.toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
-    hang.append(tieuDe, thoiGian);
-    container.appendChild(hang);
-  });
-}
-
-function maThongBao(thongBao) {
-  return `${thongBao.id}:${thongBao.loai}:${thongBao.thoi_gian}`;
-}
-
-function layThongBaoDaXem() {
-  try {
-    const daXem = JSON.parse(localStorage.getItem(khoaThongBaoDaXem) || "[]");
-    return Array.isArray(daXem) ? daXem : [];
-  } catch (error) {
-    console.error("Không thể đọc trạng thái thông báo đã xem:", error);
-    return [];
-  }
-}
-
-const btnThongBao = document.getElementById("btnThongBao");
-const bangThongBao = document.getElementById("bangThongBao");
-btnThongBao.addEventListener("click", function(event) {
-  event.stopPropagation();
-  const dangMo = bangThongBao.hidden;
-  bangThongBao.hidden = !dangMo;
-  btnThongBao.setAttribute("aria-expanded", String(dangMo));
-
-  if (dangMo) {
-    const daXem = new Set(layThongBaoDaXem());
-    thongBaoHienTai.forEach((thongBao) => daXem.add(maThongBao(thongBao)));
-    localStorage.setItem(khoaThongBaoDaXem, JSON.stringify([...daXem].slice(-100)));
-    hienThiThongBao(thongBaoHienTai);
-  }
-});
-
-bangThongBao.addEventListener("click", (event) => event.stopPropagation());
-document.addEventListener("click", () => {
-  bangThongBao.hidden = true;
-  btnThongBao.setAttribute("aria-expanded", "false");
-});
-
-/* Chatbot AI */
-
-const modalHoiAI = document.getElementById("modalHoiAI");
-const formHoiAI = document.getElementById("formHoiAI");
-const tinNhanHoiAI = document.getElementById("chatbotTinNhan");
-const loiHoiAI = document.getElementById("loiHoiAI");
-
-function docLichSuHoiAI() {
-  try {
-    const lichSu = JSON.parse(localStorage.getItem(khoaLichSuHoiAI) || "[]");
-    if (
-      !Array.isArray(lichSu) ||
-      lichSu.some((tinNhan) =>
-        !["user", "assistant"].includes(tinNhan?.role) ||
-        typeof tinNhan?.text !== "string"
-      )
-    ) {
-      throw new Error("Lịch sử chatbot đã lưu không đúng định dạng.");
-    }
-    return lichSu;
-  } catch (error) {
-    console.error("Không thể khôi phục lịch sử chatbot:", error);
-    return [];
-  }
-}
-
-function luuLichSuHoiAI() {
-  try {
-    localStorage.setItem(khoaLichSuHoiAI, JSON.stringify(lichSuHoiAI));
-  } catch (error) {
-    console.error("Không thể lưu lịch sử chatbot:", error);
-    loiHoiAI.textContent = "Không lưu được lịch sử chat trên trình duyệt này.";
-  }
-}
-
-function hienThiLichSuHoiAI() {
-  if (!lichSuHoiAI.length) return;
-  tinNhanHoiAI.replaceChildren();
-  lichSuHoiAI.forEach((tinNhan) => {
-    hienThiTinNhanHoiAI(tinNhan.text, tinNhan.role === "user" ? "nguoi-dung" : "ai");
-  });
-}
-
-function xoaLichSuHoiAI() {
-  lichSuHoiAI = [];
-  localStorage.removeItem(khoaLichSuHoiAI);
-}
-
-document.getElementById("btnHoiAI").addEventListener("click", () => {
-  modalHoiAI.classList.add("hien");
-  hienThiLichSuHoiAI();
-  document.getElementById("noiDungHoiAI").focus();
-});
-
-document.getElementById("btnDongHoiAI").addEventListener("click", () => {
-  modalHoiAI.classList.remove("hien");
-});
-
-modalHoiAI.addEventListener("click", (event) => {
-  if (event.target === modalHoiAI) modalHoiAI.classList.remove("hien");
-});
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    modalHoiAI.classList.remove("hien");
-    bangThongBao.hidden = true;
-    btnThongBao.setAttribute("aria-expanded", "false");
-  }
-});
-
-formHoiAI.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const input = document.getElementById("noiDungHoiAI");
-  const cauHoi = input.value.trim();
-  const nutGui = document.getElementById("btnGuiHoiAI");
-  if (!cauHoi) return;
-
-  lichSuHoiAI.push({ role: "user", text: cauHoi });
-  luuLichSuHoiAI();
-  hienThiTinNhanHoiAI(cauHoi, "nguoi-dung");
-  input.value = "";
-  loiHoiAI.textContent = "";
-  nutGui.disabled = true;
-
-  try {
-    const response = await fetch("/api/ai/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + token,
-      },
-      body: JSON.stringify({ messages: lichSuHoiAI.slice(-10) }),
-    });
-    const noiDung = await response.text();
-    let data;
-    try {
-      data = JSON.parse(noiDung);
-    } catch (error) {
-      if (/^\s*<!doctype html|^\s*<html/i.test(noiDung)) {
-        throw new Error("Máy chủ chưa nhận phiên bản có API Hỏi AI. Hãy khởi động lại máy chủ hoặc triển khai lại bản mới nhất.");
-      }
-      throw new Error("Máy chủ trả về dữ liệu không hợp lệ khi hỏi AI.");
-    }
-    if (response.status === 401) {
-      dangXuat();
-      return;
-    }
-    if (!response.ok) throw new Error(data.message || "Không thể gửi câu hỏi đến AI.");
-
-    lichSuHoiAI.push({ role: "assistant", text: data.reply });
-    luuLichSuHoiAI();
-    hienThiTinNhanHoiAI(data.reply, "ai");
-  } catch (error) {
-    console.error(error);
-    loiHoiAI.textContent = error.message || "Không thể kết nối đến AI.";
-  } finally {
-    nutGui.disabled = false;
-    input.focus();
-  }
-});
-
-function hienThiTinNhanHoiAI(noiDung, loai) {
-  const tinNhan = document.createElement("p");
-  tinNhan.className = `chatbot-tin-nhan-${loai}`;
-  tinNhan.textContent = noiDung;
-  tinNhanHoiAI.appendChild(tinNhan);
-  tinNhanHoiAI.scrollTop = tinNhanHoiAI.scrollHeight;
-}
-
-/* Thông tin tài khoản */
-
-document
-  .getElementById("btnThongTin")
-  .addEventListener("click", async function() {
-    menuTaiKhoan.classList.remove("hien");
-
-    await moModalThongTin();
-  });
-
-async function moModalThongTin() {
-  try {
-    const response = await fetch("/api/tai-khoan", {
-      headers: {
-        Authorization: "Bearer " + token,
-      },
-    });
-
-    if (response.status === 401) {
-      dangXuat();
-
-      return;
-    }
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      alert(data.message || "Không lấy được thông tin tài khoản.");
-
-      return;
-    }
-
-    document.getElementById("taiKhoanHoTen").value = data.ho_ten;
-
-    document.getElementById("taiKhoanEmail").value = data.email;
-
-    document.getElementById("taiKhoanVaiTro").value = layTenVaiTro(
-      data.vai_tro,
-    );
-
-    document.getElementById("modalThongTin").classList.add("hien");
-  } catch (error) {
-    console.error(error);
-
-    alert("Không thể kết nối đến máy chủ.");
-  }
-}
-
-/* Đóng thông tin */
-
-document
-  .getElementById("btnDongThongTin")
-  .addEventListener("click", function() {
-    document.getElementById("modalThongTin").classList.remove("hien");
-  });
-
-document
-  .getElementById("btnHuyThongTin")
-  .addEventListener("click", function() {
-    document.getElementById("modalThongTin").classList.remove("hien");
-  });
-
-/* Lưu thông tin */
-
-document
-  .getElementById("formThongTin")
-  .addEventListener("submit", async function(event) {
-    event.preventDefault();
-
-    const hoTen = document.getElementById("taiKhoanHoTen").value.trim();
-
-    const email = document.getElementById("taiKhoanEmail").value.trim();
-
-    const thongBao = document.getElementById("thongBaoThongTin");
-
-    thongBao.className = "thong-bao";
-
-    thongBao.textContent = "";
-
-    try {
-      const response = await fetch("/api/tai-khoan", {
-        method: "PUT",
-
-        headers: {
-          "Content-Type": "application/json",
-
-          Authorization: "Bearer " + token,
-        },
-
-        body: JSON.stringify({
-          ho_ten: hoTen,
-
-          email: email,
-        }),
-      });
-
-      if (response.status === 401) {
-        dangXuat();
-
-        return;
-      }
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        thongBao.textContent = data.message;
-
-        thongBao.classList.add("hien");
-
-        return;
-      }
-
-      nguoiDung.ho_ten = hoTen;
-
-      nguoiDung.email = email;
-
-      localStorage.setItem("nguoi_dung", JSON.stringify(nguoiDung));
-
-      tenNguoiDung.textContent = hoTen;
-
-      avatar.textContent = hoTen.charAt(0).toUpperCase();
-
-      document.getElementById("tenMenuTaiKhoan").textContent = hoTen;
-
-      document.getElementById("emailMenuTaiKhoan").textContent = email;
-
-      thongBao.textContent = "Cập nhật thông tin thành công.";
-
-      thongBao.classList.add("hien", "thanh-cong");
-
-      setTimeout(function() {
-        document.getElementById("modalThongTin").classList.remove("hien");
-      }, 700);
-    } catch (error) {
-      console.error(error);
-
-      thongBao.textContent = "Không thể kết nối đến máy chủ.";
-
-      thongBao.classList.add("hien");
-    }
-  });
-
-/* Đổi mật khẩu */
-
-document.getElementById("btnDoiMatKhau").addEventListener("click", function() {
-  menuTaiKhoan.classList.remove("hien");
-
-  document.getElementById("formMatKhau").reset();
-
-  document.getElementById("thongBaoMatKhau").className = "thong-bao";
-
-  document.getElementById("modalMatKhau").classList.add("hien");
-});
-
-/* Đóng đổi mật khẩu */
-
-document
-  .getElementById("btnDongMatKhau")
-  .addEventListener("click", function() {
-    document.getElementById("modalMatKhau").classList.remove("hien");
-  });
-
-document.getElementById("btnHuyMatKhau").addEventListener("click", function() {
-  document.getElementById("modalMatKhau").classList.remove("hien");
-});
-
-/* Lưu mật khẩu */
-
-document
-  .getElementById("formMatKhau")
-  .addEventListener("submit", async function(event) {
-    event.preventDefault();
-
-    const matKhauCu = document.getElementById("matKhauCu").value;
-
-    const matKhauMoi = document.getElementById("matKhauMoi").value;
-
-    const xacNhan = document.getElementById("xacNhanMatKhau").value;
-
-    const thongBao = document.getElementById("thongBaoMatKhau");
-
-    thongBao.className = "thong-bao";
-
-    thongBao.textContent = "";
-
-    if (matKhauMoi !== xacNhan) {
-      thongBao.textContent = "Mật khẩu xác nhận không khớp.";
-
-      thongBao.classList.add("hien");
-
-      return;
-    }
-
-    if (matKhauMoi.length < 6) {
-      thongBao.textContent = "Mật khẩu mới phải có ít nhất 6 ký tự.";
-
-      thongBao.classList.add("hien");
-
-      return;
-    }
-
-    try {
-      const response = await fetch("/api/tai-khoan/mat-khau", {
-        method: "PUT",
-
-        headers: {
-          "Content-Type": "application/json",
-
-          Authorization: "Bearer " + token,
-        },
-
-        body: JSON.stringify({
-          mat_khau_cu: matKhauCu,
-
-          mat_khau_moi: matKhauMoi,
-        }),
-      });
-
-      if (response.status === 401) {
-        dangXuat();
-
-        return;
-      }
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        thongBao.textContent = data.message;
-
-        thongBao.classList.add("hien");
-
-        return;
-      }
-
-      thongBao.textContent = "Đổi mật khẩu thành công.";
-
-      thongBao.classList.add("hien", "thanh-cong");
-
-      setTimeout(function() {
-        document.getElementById("modalMatKhau").classList.remove("hien");
-      }, 700);
-    } catch (error) {
-      console.error(error);
-
-      thongBao.textContent = "Không thể kết nối đến máy chủ.";
-
-      thongBao.classList.add("hien");
-    }
-  });
-
 /* Đăng xuất */
 
-document.getElementById("btnDangXuat").addEventListener("click", function() {
-  dangXuat();
-});
-
 function dangXuat() {
-  xoaLichSuHoiAI();
+  localStorage.removeItem(`lich_su_chat_ai_${nguoiDung.id || nguoiDung.email}`);
   localStorage.removeItem("token");
 
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/login/";
+  window.location.href = "/";
 }
 
 /* Chạy */
 
 layDuLieuDashboard();
-
-const thaoTacTaiKhoan = new URLSearchParams(window.location.search).get(
-  "account",
-);
-if (thaoTacTaiKhoan === "info") {
-  document.getElementById("btnThongTin").click();
-} else if (thaoTacTaiKhoan === "password") {
-  document.getElementById("btnDoiMatKhau").click();
-}

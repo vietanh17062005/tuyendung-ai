@@ -96,6 +96,9 @@ async function khoiTaoSchemaPhongVan() {
       cotThoiGian = cotNgayGio?.Field || null;
     }
 
+    // Cột người phỏng vấn cũ trong phong_van (nếu database chưa chạy migration
+    // gộp bảng). Chỉ còn được ghi để thỏa NOT NULL; danh sách người phỏng vấn
+    // chính thức nằm ở bảng phong_van_nguoi_tham_gia.
     const cotNguoiPhongVan = layTenCot(names, [
       "nguoi_phong_van",
       "nguoi_phong_van_id",
@@ -125,22 +128,7 @@ async function khoiTaoSchemaPhongVan() {
       );
     }
 
-    await db.query(`
-            CREATE TABLE IF NOT EXISTS nguoi_phong_van (
-                id INT NOT NULL AUTO_INCREMENT,
-                nguoi_dung_id INT NOT NULL,
-                so_dien_thoai VARCHAR(30) NULL,
-                bo_phan VARCHAR(150) NULL,
-                chuc_danh VARCHAR(150) NULL,
-                ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (id),
-                UNIQUE KEY uq_nguoi_phong_van_nguoi_dung (nguoi_dung_id),
-                CONSTRAINT fk_nguoi_phong_van_nguoi_dung FOREIGN KEY (nguoi_dung_id) REFERENCES nguoi_dung(id) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-        `);
-
     const cacCotCanThem = [
-      ["vong_phong_van", "VARCHAR(100) NOT NULL DEFAULT 'Vòng 1'"],
       ["email_trang_thai", "VARCHAR(30) NOT NULL DEFAULT 'chua_gui'"],
       ["email_loi", "TEXT NULL"],
       ["email_da_gui_luc", "DATETIME NULL"],
@@ -178,7 +166,6 @@ async function khoiTaoSchemaPhongVan() {
       cotNguoiPhongVan,
       cotNguoiTao,
       cotDotTuyen: names.has("dot_tuyen_id") ? "dot_tuyen_id" : null,
-      cotVong: names.has("vong_phong_van") ? "vong_phong_van" : null,
     };
 
     return cotPhongVan;
@@ -200,16 +187,16 @@ function chuanHoaDanhSachId(value) {
   )];
 }
 
-function kiemTraVongPhongVan(vong) {
-  return typeof vong === "string" && vong.trim().length > 0 && vong.trim().length <= 100;
-}
-
 function chuanHoaNgay(value) {
   if (!value) {
     return null;
   }
 
-  const date = new Date(value);
+  // Ngày giờ không ghi múi giờ (vd 2026-12-20T09:00) là giờ Việt Nam, không phụ thuộc múi giờ máy chủ.
+  const chuoi = typeof value === "string" ? value.trim() : value;
+  const date = typeof chuoi === "string" && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(chuoi)
+    ? new Date(chuoi.replace(" ", "T") + "+07:00")
+    : new Date(chuoi);
 
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -346,21 +333,8 @@ async function guiLichVaCapNhatTrangThai(id) {
   }
 }
 
-async function taoThongBao(nguoiDungId, tieuDe, noiDung, loai = "phong_van") {
-  try {
-    await db.query(
-      `INSERT INTO thong_bao (nguoi_dung_id, tieu_de, noi_dung, loai)
-             VALUES (?, ?, ?, ?)`,
-      [nguoiDungId, tieuDe, noiDung, loai],
-    );
-  } catch (error) {
-    console.error("Không tạo được thông báo phỏng vấn:", error.message);
-  }
-}
-
 router.get("/nguoi-phong-van", kiemTraDangNhap, async function(req, res) {
   try {
-    await db.query(`CREATE TABLE IF NOT EXISTS nguoi_phong_van (id INT NOT NULL AUTO_INCREMENT, nguoi_dung_id INT NOT NULL, so_dien_thoai VARCHAR(30) NULL, bo_phan VARCHAR(150) NULL, chuc_danh VARCHAR(150) NULL, ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id), UNIQUE KEY uq_nguoi_phong_van_nguoi_dung (nguoi_dung_id), CONSTRAINT fk_nguoi_phong_van_nguoi_dung FOREIGN KEY (nguoi_dung_id) REFERENCES nguoi_dung(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
     const [columns] = await db.query("SHOW COLUMNS FROM nguoi_dung");
     const names = new Set(columns.map((column) => column.Field));
     const cotTen = ["ho_ten", "ten", "name"].find((name) => names.has(name));
@@ -380,9 +354,8 @@ router.get("/nguoi-phong-van", kiemTraDangNhap, async function(req, res) {
                 ${cotEmail ? `nd.\`${cotEmail}\`` : "NULL"} AS email,
                 nd.vai_tro,
                 ${cotTrangThai ? `nd.\`${cotTrangThai}\`` : "'hoat_dong'"} AS trang_thai,
-                npv.so_dien_thoai, npv.bo_phan, npv.chuc_danh
+                nd.so_dien_thoai
             FROM nguoi_dung nd
-            LEFT JOIN nguoi_phong_van npv ON npv.nguoi_dung_id = nd.id
             ORDER BY ${cotTen ? `nd.\`${cotTen}\`` : "nd.id"} ASC
         `);
 
@@ -395,33 +368,6 @@ router.get("/nguoi-phong-van", kiemTraDangNhap, async function(req, res) {
     console.error("Lỗi lấy danh sách người tham gia phỏng vấn:", error);
     res.status(500).json({ message: error.message || "Không thể lấy danh sách người phỏng vấn." });
   }
-});
-
-router.post("/nguoi-phong-van", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async function(req, res) {
-  let connection;
-  try {
-    const hoTen = String(req.body?.ho_ten || "").trim();
-    const email = String(req.body?.email || "").trim().toLowerCase();
-    const matKhau = String(req.body?.mat_khau || "");
-    const soDienThoai = String(req.body?.so_dien_thoai || "").trim();
-    const boPhan = String(req.body?.bo_phan || "").trim();
-    const chucDanh = String(req.body?.chuc_danh || "").trim();
-    if (!hoTen || !email || !matKhau) return res.status(400).json({ message: "Vui lòng nhập họ tên, email và mật khẩu tài khoản." });
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ message: "Email không hợp lệ." });
-    if (matKhau.length < 6) return res.status(400).json({ message: "Mật khẩu cần ít nhất 6 ký tự." });
-    connection = await db.getConnection();
-    await connection.beginTransaction();
-    const [existing] = await connection.query("SELECT id FROM nguoi_dung WHERE email = ? LIMIT 1", [email]);
-    if (existing.length) { await connection.rollback(); return res.status(409).json({ message: "Email đã tồn tại trong bảng người dùng." }); }
-    const [insertUser] = await connection.query("INSERT INTO nguoi_dung (ho_ten, email, mat_khau, vai_tro, trang_thai) VALUES (?, ?, ?, 'interviewer', 'hoat_dong')", [hoTen, email, matKhau]);
-    await connection.query("INSERT INTO nguoi_phong_van (nguoi_dung_id, so_dien_thoai, bo_phan, chuc_danh) VALUES (?, ?, ?, ?)", [insertUser.insertId, soDienThoai || null, boPhan || null, chucDanh || null]);
-    await connection.commit();
-    res.status(201).json({ message: "Đã thêm người phỏng vấn.", data: { id: insertUser.insertId, ho_ten: hoTen, email, vai_tro: "interviewer", trang_thai: "hoat_dong", so_dien_thoai: soDienThoai, bo_phan: boPhan, chuc_danh: chucDanh } });
-  } catch (error) {
-    if (connection) await connection.rollback().catch(() => { });
-    console.error("Lỗi thêm người phỏng vấn:", error);
-    res.status(500).json({ message: error.message || "Không thể thêm người phỏng vấn." });
-  } finally { if (connection) connection.release(); }
 });
 
 router.get("/", kiemTraDangNhap, async function(req, res) {
@@ -507,19 +453,23 @@ router.get("/:id", kiemTraDangNhap, async function(req, res) {
       return res.status(404).json({ message: "Không tìm thấy lịch phỏng vấn." });
     }
 
+    let duocPhanCong = true;
     if (laVaiTroPhongVan(req.nguoiDung?.vai_tro)) {
       const [assigned] = await db.query(
         `SELECT 1 FROM phong_van_nguoi_tham_gia
                  WHERE phong_van_id = ? AND nguoi_dung_id = ? LIMIT 1`,
         [id, Number(req.nguoiDung.id)],
       );
+      duocPhanCong = assigned.length > 0;
 
-      if (!assigned.length) {
-        return res.status(403).json({ message: "Bạn không được phân công lịch phỏng vấn này." });
+      // ?xem=1: chỉ xem thông tin lịch (popup trên Tổng quan) nên vẫn trả đủ dữ liệu, kèm cờ phân công.
+      // Các chức năng khác (form đánh giá...) vẫn bị chặn với lịch không được phân công.
+      if (!duocPhanCong && req.query.xem !== "1") {
+        return res.status(403).json({ message: "Bạn không được phân công phỏng vấn ứng viên này." });
       }
     }
 
-    res.json(lich);
+    res.json({ ...lich, duoc_phan_cong: duocPhanCong });
   } catch (error) {
     console.error("Lỗi lấy chi tiết lịch phỏng vấn:", error);
     res.status(500).json({ message: "Không thể lấy chi tiết lịch phỏng vấn." });
@@ -538,7 +488,6 @@ router.post("/", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async function
     const hinhThuc = req.body?.hinh_thuc === "offline" ? "offline" : "online";
     const diaDiem = String(req.body?.dia_diem || "").trim() || null;
     const ghiChu = String(req.body?.ghi_chu || "").trim() || null;
-    const vong = String(req.body?.vong_phong_van || "Vòng 1").trim();
     const interviewerIds = chuanHoaDanhSachId(
       req.body?.nguoi_phong_van_ids ?? req.body?.nguoi_phong_van_id ?? req.body?.nguoi_phong_van,
     );
@@ -548,15 +497,11 @@ router.post("/", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async function
     }
 
     if (thoiGian.getTime() < Date.now() - 60000) {
-      return res.status(400).json({ message: "Thời gian phỏng vấn không được nằm trong quá khứ." });
+      return res.status(400).json({ message: "Thời gian phỏng vấn đã qua, vui lòng chọn lại." });
     }
 
     if (ketThuc && ketThuc <= thoiGian) {
       return res.status(400).json({ message: "Thời gian kết thúc phải sau thời gian bắt đầu." });
-    }
-
-    if (!kiemTraVongPhongVan(vong)) {
-      return res.status(400).json({ message: "Vòng phỏng vấn không hợp lệ." });
     }
 
     if (!interviewerIds.length) {
@@ -577,7 +522,8 @@ router.post("/", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async function
       return res.status(400).json({ message: "Đợt tuyển dụng không khớp với đợt của ứng viên." });
     }
 
-    const interviewers = await layThongTinNguoiPhongVan(interviewerIds);
+    // Kiểm tra người phỏng vấn tồn tại và đang hoạt động (ném lỗi nếu không hợp lệ).
+    await layThongTinNguoiPhongVan(interviewerIds);
     const cotTenDot = await layCotTenDotTuyen();
     const [campaigns] = await db.query(
       `SELECT id, ${cotTenDot} AS ten_dot FROM dot_tuyen WHERE id = ? LIMIT 1`,
@@ -594,7 +540,6 @@ router.post("/", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async function
       dia_diem: diaDiem,
       trang_thai: "da_len_lich",
       ghi_chu: ghiChu,
-      vong_phong_van: vong,
     };
     // Một số database triển khai không lưu người tạo/người phỏng vấn trực tiếp
     // trong phong_van; danh sách người phỏng vấn được lưu ở bảng liên kết.
@@ -630,7 +575,8 @@ router.post("/", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async function
     const candidateNames = new Set(candidateColumns.map((column) => column.Field));
     if (candidateNames.has("trang_thai")) {
       await connection.query(
-        "UPDATE ung_vien SET trang_thai = 'da_xep_lich' WHERE id = ?",
+        // Ứng viên đã có kết quả cuối (offer / đã tuyển / từ chối) thì giữ nguyên trạng thái.
+        "UPDATE ung_vien SET trang_thai = 'da_xep_lich' WHERE id = ? AND trang_thai NOT IN ('offer', 'da_tuyen', 'tu_choi')",
         [ungVienId],
       );
     }
@@ -638,14 +584,6 @@ router.post("/", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async function
     await connection.commit();
     connection.release();
     connection = null;
-
-    for (const interviewer of interviewers) {
-      await taoThongBao(
-        interviewer.id,
-        "Lịch phỏng vấn mới",
-        `Bạn được phân công phỏng vấn ${candidate.ho_ten} — ${vong} vào ${thoiGian.toLocaleString("vi-VN")}.`,
-      );
-    }
 
     let emailResult = {
       email_trang_thai: "chua_gui",
@@ -661,7 +599,6 @@ router.post("/", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async function
         ? "Đã lưu lịch và gửi thư mời phỏng vấn."
         : "Đã lưu lịch phỏng vấn."),
       id: interviewId,
-      vong_phong_van: vong,
       ...emailResult,
     });
   } catch (error) {
@@ -717,25 +654,30 @@ router.put("/:id", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async functi
     const dotTuyenId = Number(req.body?.dot_tuyen_id ?? old.dot_tuyen_id);
     const thoiGian = chuanHoaNgay(req.body?.thoi_gian || req.body?.bat_dau || old.thoi_gian);
     const ketThuc = chuanHoaNgay(req.body?.ket_thuc || old.ket_thuc);
-    const hinhThuc = req.body?.hinh_thuc || old.hinh_thuc || "online";
+    const hinhThuc = (req.body?.hinh_thuc ?? old.hinh_thuc) === "offline" ? "offline" : "online";
     const diaDiem = req.body?.dia_diem === undefined ? old.dia_diem : String(req.body.dia_diem || "").trim() || null;
     const ghiChu = req.body?.ghi_chu === undefined ? old.ghi_chu : String(req.body.ghi_chu || "").trim() || null;
-    const vong = String(req.body?.vong_phong_van ?? old.vong_phong_van ?? "Vòng 1").trim();
     const rawIds = req.body?.nguoi_phong_van_ids ?? req.body?.nguoi_phong_van_id ?? req.body?.nguoi_phong_van;
     const interviewerIds = rawIds === undefined
-      ? chuanHoaDanhSachId(String(old.nguoi_phong_van_ids || old[schema.cotNguoiPhongVan] || "").split(","))
+      ? chuanHoaDanhSachId(String(old.nguoi_phong_van_ids || "").split(","))
       : chuanHoaDanhSachId(rawIds);
 
     if (!thoiGian || !Number.isInteger(ungVienId) || ungVienId <= 0 || !Number.isInteger(dotTuyenId) || dotTuyenId <= 0) {
       return res.status(400).json({ message: "Thông tin lịch phỏng vấn không hợp lệ." });
     }
 
+    // Đổi sang giờ khác thì giờ mới không được nằm trong quá khứ (giữ nguyên giờ cũ thì không kiểm tra).
+    const gioCu = chuanHoaNgay(old.thoi_gian);
+    if ((!gioCu || gioCu.getTime() !== thoiGian.getTime()) && thoiGian.getTime() < Date.now() - 60000) {
+      return res.status(400).json({ message: "Thời gian phỏng vấn đã qua, vui lòng chọn lại." });
+    }
+
     if (ketThuc && ketThuc <= thoiGian) {
       return res.status(400).json({ message: "Thời gian kết thúc phải sau thời gian bắt đầu." });
     }
 
-    if (!kiemTraVongPhongVan(vong) || !interviewerIds.length) {
-      return res.status(400).json({ message: "Vui lòng chọn vòng phỏng vấn và ít nhất một người phỏng vấn." });
+    if (!interviewerIds.length) {
+      return res.status(400).json({ message: "Vui lòng chọn ít nhất một người phỏng vấn." });
     }
 
     const [candidateRows] = await db.query(
@@ -747,7 +689,8 @@ router.put("/:id", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async functi
       return res.status(400).json({ message: "Ứng viên không tồn tại hoặc không thuộc đợt tuyển dụng đã chọn." });
     }
 
-    const interviewers = await layThongTinNguoiPhongVan(interviewerIds);
+    // Kiểm tra người phỏng vấn tồn tại và đang hoạt động (ném lỗi nếu không hợp lệ).
+    await layThongTinNguoiPhongVan(interviewerIds);
 
     connection = await db.getConnection();
     await connection.beginTransaction();
@@ -759,7 +702,6 @@ router.put("/:id", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async functi
       hinh_thuc: hinhThuc,
       dia_diem: diaDiem,
       ghi_chu: ghiChu,
-      vong_phong_van: vong,
       email_trang_thai: "chua_gui",
       email_loi: null,
     };
@@ -789,14 +731,6 @@ router.put("/:id", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async functi
     await connection.commit();
     connection.release();
     connection = null;
-
-    for (const interviewer of interviewers) {
-      await taoThongBao(
-        interviewer.id,
-        "Lịch phỏng vấn đã cập nhật",
-        `Lịch phỏng vấn ${candidateRows[0].ho_ten} — ${vong} đã được cập nhật.`,
-      );
-    }
 
     let emailResult = {
       email_trang_thai: "chua_gui",
@@ -831,33 +765,6 @@ router.put("/:id", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async functi
   }
 });
 
-router.post("/:id/gui-thu-moi", kiemTraDangNhap, kiemTraVaiTro(...vaiTroQuanLy), async function(req, res) {
-  try {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID lịch phỏng vấn không hợp lệ." });
-    }
-
-    const lich = await layChiTietLich(id);
-    if (!lich) {
-      return res.status(404).json({ message: "Không tìm thấy lịch phỏng vấn." });
-    }
-
-    const result = await guiLichVaCapNhatTrangThai(id);
-    if (result.email_trang_thai !== "da_gui") {
-      return res.status(502).json({
-        message: result.email_loi || "Gửi thư mời chưa thành công. Kiểm tra cấu hình Gmail rồi thử lại.",
-        ...result,
-      });
-    }
-
-    res.json({ message: "Đã gửi lại thư mời và file lịch .ics.", ...result });
-  } catch (error) {
-    console.error("Lỗi gửi lại thư mời phỏng vấn:", error);
-    res.status(500).json({ message: error.message || "Không thể gửi lại thư mời." });
-  }
-});
-
 router.patch("/:id/trang-thai", kiemTraDangNhap, async function(req, res) {
   try {
     const id = Number(req.params.id);
@@ -867,14 +774,15 @@ router.patch("/:id/trang-thai", kiemTraDangNhap, async function(req, res) {
       return res.status(400).json({ message: "Trạng thái lịch phỏng vấn không hợp lệ." });
     }
 
-    const [rows] = await db.query("SELECT id, ung_vien_id FROM phong_van WHERE id = ? LIMIT 1", [id]);
+    const [rows] = await db.query("SELECT id, ung_vien_id, trang_thai FROM phong_van WHERE id = ? LIMIT 1", [id]);
     if (!rows.length) {
       return res.status(404).json({ message: "Không tìm thấy lịch phỏng vấn." });
     }
 
     const user = req.nguoiDung || {};
     if (!vaiTroQuanLy.includes(user.vai_tro)) {
-      if (!laVaiTroPhongVan(user.vai_tro) || trangThai === "huy") {
+      // Người phỏng vấn không được hủy lịch, cũng không được khôi phục lịch đã hủy.
+      if (!laVaiTroPhongVan(user.vai_tro) || trangThai === "huy" || rows[0].trang_thai === "huy") {
         return res.status(403).json({ message: "Bạn không có quyền cập nhật trạng thái lịch này." });
       }
 
@@ -884,7 +792,7 @@ router.patch("/:id/trang-thai", kiemTraDangNhap, async function(req, res) {
       );
 
       if (!assigned.length) {
-        return res.status(403).json({ message: "Bạn không được phân công lịch phỏng vấn này." });
+        return res.status(403).json({ message: "Bạn không được phân công phỏng vấn ứng viên này." });
       }
     }
 
@@ -908,7 +816,7 @@ router.patch("/:id/trang-thai", kiemTraDangNhap, async function(req, res) {
     if (trangThai === "da_phong_van") {
       const [candidateColumns] = await db.query("SHOW COLUMNS FROM ung_vien");
       if (candidateColumns.some((column) => column.Field === "trang_thai")) {
-        await db.query("UPDATE ung_vien SET trang_thai = 'da_phong_van' WHERE id = ?", [rows[0].ung_vien_id]);
+        await db.query("UPDATE ung_vien SET trang_thai = 'da_phong_van' WHERE id = ? AND trang_thai NOT IN ('offer', 'da_tuyen', 'tu_choi')", [rows[0].ung_vien_id]);
       }
     }
 

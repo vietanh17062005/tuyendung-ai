@@ -1,0 +1,122 @@
+<!--
+  Phần đầu trang dùng chung cho mọi trang (Tổng quan, Quản lý tuyển dụng, Quản lý tài khoản).
+  /shared/chung.js tải file này và chèn vào <header data-shared-header> của từng trang.
+
+  Trang chỉ cần khai báo:
+    <header class="topbar" data-shared-header data-tieu-de-nho="..." data-tieu-de="...">
+      <label class="tim-kiem">... ô tìm kiếm riêng của trang (nếu có) ...</label>
+    </header>
+-->
+
+<template id="mauHeaderChung">
+  <div class="header-chung-title">
+    <p class="tieu-de-nho" data-header="tieu-de-nho"></p>
+    <h1 data-header="tieu-de"></h1>
+  </div>
+
+  <div class="topbar-actions header-chung-actions shared-dashboard-actions">
+    <div class="header-chung-search" data-header="tim-kiem"></div>
+
+    <button type="button" class="shared-ai-btn" data-header="nut-ai">
+      <span aria-hidden="true"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span><span>Hỏi AI</span>
+    </button>
+
+    <div class="shared-bell-wrap">
+      <button type="button" class="shared-bell-btn" data-header="nut-chuong" title="Thông báo" aria-label="Thông báo" aria-expanded="false">
+        <span aria-hidden="true"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+        <span class="shared-bell-count" data-header="so-thong-bao" hidden></span>
+      </button>
+      <div class="shared-notification-panel" data-header="bang-thong-bao" hidden>
+        <div class="shared-notification-heading">
+          <strong>Thông báo</strong>
+          <span>Cập nhật gần đây</span>
+        </div>
+        <div class="shared-notification-list" data-header="danh-sach-thong-bao">
+          <p class="shared-notification-empty">Đang tải thông báo...</p>
+        </div>
+      </div>
+    </div>
+
+    <button type="button" class="shared-home-btn shared-logout-btn" data-header="nut-dang-xuat" title="Đăng xuất" aria-label="Đăng xuất">
+      <svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>Đăng xuất</span>
+    </button>
+
+    <div class="shared-account-wrap">
+      <button type="button" class="shared-account-btn" data-header="nut-tai-khoan" aria-label="Mở menu tài khoản" aria-expanded="false">
+        <span class="shared-account-avatar" data-header="avatar"></span>
+        <span class="shared-account-label">
+          <strong data-header="ten"></strong>
+          <small data-header="vai-tro"></small>
+        </span>
+        <svg class="gd-icon shared-account-mui-ten" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+      </button>
+      <div class="shared-account-menu" data-header="menu-tai-khoan" hidden>
+        <div class="shared-account-summary">
+          <strong data-header="ten-menu"></strong>
+          <small data-header="email-menu"></small>
+        </div>
+        <button type="button" data-account-action="info"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><span>Thông tin tài khoản</span></button>
+        <button type="button" data-account-action="password"><svg class="gd-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Đổi mật khẩu</span></button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="mauHopThoaiChung">
+  <!-- Hộp thoại thông tin tài khoản / đổi mật khẩu -->
+  <div id="sharedAccountModal" class="shared-account-overlay">
+    <section class="shared-account-dialog" role="dialog" aria-modal="true">
+      <button type="button" class="shared-modal-close" aria-label="Đóng">×</button>
+
+      <div data-account-panel="info">
+        <h2>Thông tin tài khoản</h2>
+        <p>Cập nhật họ tên và email đăng nhập.</p>
+        <form id="sharedInfoForm">
+          <label>Họ và tên<input id="sharedInfoName" required maxlength="100"></label>
+          <label>Email<input id="sharedInfoEmail" type="email" required maxlength="150"></label>
+          <label>Vai trò<input id="sharedInfoRole" readonly></label>
+          <p class="shared-account-message" id="sharedInfoMessage" role="status"></p>
+          <div class="shared-modal-actions">
+            <button type="button" class="shared-modal-cancel">Hủy</button>
+            <button type="submit">Lưu thay đổi</button>
+          </div>
+        </form>
+      </div>
+
+      <div data-account-panel="password" hidden>
+        <h2>Đổi mật khẩu</h2>
+        <p>Cập nhật mật khẩu đăng nhập.</p>
+        <form id="sharedPasswordForm">
+          <label>Mật khẩu hiện tại<input id="sharedOldPassword" type="password" required autocomplete="current-password"></label>
+          <label>Mật khẩu mới<input id="sharedNewPassword" type="password" required autocomplete="new-password"></label>
+          <label>Xác nhận mật khẩu mới<input id="sharedConfirmPassword" type="password" required autocomplete="new-password"></label>
+          <p class="shared-account-hint">Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.</p>
+          <p class="shared-account-message" id="sharedPasswordMessage" role="status"></p>
+          <div class="shared-modal-actions">
+            <button type="button" class="shared-modal-cancel">Hủy</button>
+            <button type="submit">Đổi mật khẩu</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- Trợ lý AI dùng chung cho mọi trang -->
+  <div class="shared-ai-overlay" id="sharedAiOverlay">
+    <section class="shared-ai-card" role="dialog" aria-modal="true" aria-labelledby="sharedAiTitle">
+      <div class="shared-ai-head">
+        <div>
+          <h2 id="sharedAiTitle">Trợ lý tuyển dụng AI</h2>
+          <p>Hỏi về đợt tuyển dụng, JD, ứng viên, lịch phỏng vấn, đánh giá và số liệu tuyển dụng.</p>
+        </div>
+        <button class="shared-ai-close" type="button" aria-label="Đóng">×</button>
+      </div>
+      <div class="shared-ai-messages" id="sharedAiMessages" aria-live="polite"></div>
+      <p class="shared-ai-error" id="sharedAiError" role="status"></p>
+      <form class="shared-ai-form" id="sharedAiForm">
+        <textarea id="sharedAiInput" rows="2" maxlength="2000" placeholder="Nhập câu hỏi của bạn..." required></textarea>
+        <button type="submit">Gửi câu hỏi</button>
+      </form>
+    </section>
+  </div>
+</template>

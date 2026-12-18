@@ -4,7 +4,6 @@ const fs = require("fs");
 const crypto = require("crypto");
 const multer = require("multer");
 const { put, del, get } = require("@vercel/blob");
-const { Readable } = require("stream");
 const yauzl = require("yauzl");
 const db = require("../database/db");
 const { goiAI } = require("../services/ai");
@@ -29,9 +28,6 @@ const MAX_FILE_SIZE = Math.round(MAX_FILE_SIZE_MB * 1024 * 1024);
 
 // MULTER
 
-// Local và môi trường deploy đều dùng Blob để cùng đọc/ghi một kho CV.
-const storage = multer.memoryStorage();
-
 // Multer/Busboy có thể giải mã tên file UTF-8 thành chuỗi Latin-1 gây lỗi dấu.
 function chuanHoaTenFile(tenFile) {
   const tenGoc = String(tenFile || "");
@@ -44,40 +40,6 @@ function chuanHoaTenFile(tenFile) {
   }
   return tenGoc;
 }
-
-const fileFilter = function(req, file, cb) {
-  file.originalname = chuanHoaTenFile(file.originalname);
-  const duoiFile = path
-    .extname(file.originalname)
-    .toLowerCase();
-
-  const duoiChoPhep = [
-    ".pdf",
-    ".doc",
-    ".docx",
-    ".jpg",
-    ".jpeg",
-    ".png",
-  ];
-
-  if (!duoiChoPhep.includes(duoiFile)) {
-    return cb(
-      new Error(
-        "Chỉ cho phép file PDF, DOC, DOCX, JPG, JPEG, PNG",
-      ),
-    );
-  }
-
-  cb(null, true);
-};
-
-const upload = multer({
-  storage,
-  fileFilter,
-  limits: {
-    fileSize: MAX_FILE_SIZE,
-  },
-});
 
 const MAX_BATCH_SIZE = 50 * 1024 * 1024;
 const MAX_BATCH_FILES = 20;
@@ -203,8 +165,6 @@ function xoaFileLocal(duongDan) {
 let cotBangUngVienPromise;
 let cotBangCVPromise;
 let cotBangPhanTichPromise;
-let hoSoHRTablePromise;
-let cotNguoiPhongVanPromise;
 let cotBangPhongVanPromise;
 
 async function layCotBang(tenBang) {
@@ -239,46 +199,6 @@ async function layCotBang(tenBang) {
   }
 
   return getPromise();
-}
-
-async function layCotNguoiPhongVan() {
-  if (!cotNguoiPhongVanPromise) {
-    cotNguoiPhongVanPromise = db.query("SHOW COLUMNS FROM phong_van")
-      .then(([rows]) => {
-        const columns = new Set(rows.map((row) => row.Field));
-        return ["nguoi_phong_van_id", "nguoi_phong_van", "interviewer_id", "interviewer_user_id"]
-          .find((field) => columns.has(field)) || null;
-      })
-      .catch((error) => {
-        cotNguoiPhongVanPromise = null;
-        throw error;
-      });
-  }
-  return cotNguoiPhongVanPromise;
-}
-
-async function damBaoBangHoSoHR() {
-  if (!hoSoHRTablePromise) {
-    hoSoHRTablePromise = db.query(`
-            CREATE TABLE IF NOT EXISTS ung_vien_review (
-                ung_vien_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
-                ghi_chu_noi_bo TEXT NULL,
-                muc_luong_mong_muon VARCHAR(100) NULL,
-                diem_ghi_de TINYINT UNSIGNED NULL,
-                de_xuat_ghi_de VARCHAR(40) NULL,
-                ly_do_ghi_de TEXT NULL,
-                nguoi_ghi_de_id BIGINT UNSIGNED NULL,
-                ngay_ghi_de DATETIME NULL,
-                lich_su_lien_he LONGTEXT NULL,
-                ngay_cap_nhat TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                    ON UPDATE CURRENT_TIMESTAMP
-            ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
-        `).catch((error) => {
-      hoSoHRTablePromise = null;
-      throw error;
-    });
-  }
-  await hoSoHRTablePromise;
 }
 
 function docDuLieuJSON(value, fallback = null) {
@@ -535,18 +455,15 @@ function trichJSONAI(text) {
 }
 
 async function layBanGhiHoSo(id) {
-  await damBaoBangHoSoHR();
   const [rows] = await db.query(`
-        SELECT ur.*, nd.ho_ten AS nguoi_ghi_de
-        FROM ung_vien_review ur
-        LEFT JOIN nguoi_dung nd ON nd.id = ur.nguoi_ghi_de_id
-        WHERE ur.ung_vien_id = ?
+        SELECT uv.id AS ung_vien_id,
+            uv.diem_ghi_de, uv.de_xuat_ghi_de, uv.ly_do_ghi_de, uv.nguoi_ghi_de_id, uv.ngay_ghi_de,
+            nd.ho_ten AS nguoi_ghi_de
+        FROM ung_vien uv
+        LEFT JOIN nguoi_dung nd ON nd.id = uv.nguoi_ghi_de_id
+        WHERE uv.id = ?
     `, [id]);
-  const row = rows[0] || {};
-  return {
-    ...row,
-    lich_su_lien_he: docDuLieuJSON(row.lich_su_lien_he, []),
-  };
+  return rows[0] || {};
 }
 
 function laQuyenHR(req, res, next) {
@@ -581,17 +498,6 @@ function layMimeType(loaiFile, tenFile) {
     mimeTypes[duoiFile] ||
     "application/octet-stream"
   );
-}
-
-function layDuoiFile(tenFile) {
-  if (!tenFile || !tenFile.includes(".")) {
-    return "";
-  }
-
-  return tenFile
-    .split(".")
-    .pop()
-    .toLowerCase();
 }
 
 function taoTenFile(tenFileGoc) {
@@ -661,7 +567,6 @@ router.get(
         layCotBang("cv"),
         layCotBang("phan_tich_ai"),
       ]);
-      const assignmentColumn = await layCotNguoiPhongVan();
       const interviewColumns = await layCotBang("phong_van");
       const [feedbackTables] = await db.query("SHOW TABLES LIKE 'danh_gia_phong_van'");
       const hasFeedbackTable = feedbackTables.length > 0;
@@ -682,8 +587,8 @@ router.get(
           ? "sdt"
           : null;
       const candidateFields = [
-        "id", "dot_tuyen_id", "ho_ten", "email", "dia_chi", "linkedin",
-        "github", "trang_thai", "nguon", "ngay_tao", "ngay_cap_nhat", "ngay_sua",
+        "id", "dot_tuyen_id", "ho_ten", "email",
+        "trang_thai", "ngay_tao", "ngay_cap_nhat", "ngay_sua",
       ].filter((field) => candidateColumns.has(field));
       if (phoneColumn) candidateFields.push(`${phoneColumn} AS so_dien_thoai`);
       const selectCandidates = candidateFields.map((field) =>
@@ -700,8 +605,8 @@ router.get(
           ? "diem"
           : null;
       const scoreSelect = scoreColumn
-        ? `, COALESCE(ur.diem_ghi_de, pa.${scoreColumn}) AS diem_ai, ur.diem_ghi_de, ur.de_xuat_ghi_de, ur.ly_do_ghi_de`
-        : ", ur.diem_ghi_de AS diem_ai, ur.diem_ghi_de, ur.de_xuat_ghi_de, ur.ly_do_ghi_de";
+        ? `, COALESCE(uv.diem_ghi_de, pa.${scoreColumn}) AS diem_ai, uv.diem_ghi_de, uv.de_xuat_ghi_de, uv.ly_do_ghi_de`
+        : ", uv.diem_ghi_de AS diem_ai, uv.diem_ghi_de, uv.de_xuat_ghi_de, uv.ly_do_ghi_de";
       const analysisDataColumn = analysisColumns.has("du_lieu_phan_tich")
         ? "du_lieu_phan_tich"
         : analysisColumns.has("du_lieu")
@@ -713,9 +618,8 @@ router.get(
                     FROM phan_tich_ai
                     GROUP BY ung_vien_id
                 ) latest_pa ON latest_pa.ung_vien_id = uv.id
-                LEFT JOIN phan_tich_ai pa ON pa.id = latest_pa.id
-                LEFT JOIN ung_vien_review ur ON ur.ung_vien_id = uv.id`
-        : `LEFT JOIN ung_vien_review ur ON ur.ung_vien_id = uv.id`;
+                LEFT JOIN phan_tich_ai pa ON pa.id = latest_pa.id`
+        : "";
       const filters = [];
       const params = [];
       if (req.query.dot_tuyen_id) {
@@ -729,9 +633,7 @@ router.get(
                 SELECT
                     ${selectCandidates.join(", ")},
                     dt.ten_dot AS ten_dot_tuyen,
-                    ${assignmentColumn
-          ? `(SELECT nd.ho_ten FROM phong_van pv INNER JOIN nguoi_dung nd ON nd.id = pv.${assignmentColumn} WHERE pv.ung_vien_id = uv.id ORDER BY pv.id DESC LIMIT 1)`
-          : `(SELECT GROUP_CONCAT(DISTINCT nd.ho_ten ORDER BY nd.ho_ten SEPARATOR ', ') FROM phong_van pv INNER JOIN phong_van_nguoi_tham_gia pvt ON pvt.phong_van_id = pv.id INNER JOIN nguoi_dung nd ON nd.id = pvt.nguoi_dung_id WHERE pv.ung_vien_id = uv.id)`} AS nguoi_phu_trach,
+                    (SELECT GROUP_CONCAT(DISTINCT nd.ho_ten ORDER BY nd.ho_ten SEPARATOR ', ') FROM phong_van pv INNER JOIN phong_van_nguoi_tham_gia pvt ON pvt.phong_van_id = pv.id INNER JOIN nguoi_dung nd ON nd.id = pvt.nguoi_dung_id WHERE pv.ung_vien_id = uv.id) AS nguoi_phu_trach,
                     (SELECT cv.id FROM cv WHERE cv.ung_vien_id = uv.id
                         ORDER BY ${cvOrder || "id DESC"} LIMIT 1) AS cv_id,
                     (SELECT cv.ten_file FROM cv WHERE cv.ung_vien_id = uv.id
@@ -745,7 +647,7 @@ router.get(
           ? `EXISTS (SELECT 1 FROM danh_gia_phong_van dg WHERE dg.phong_van_id = (SELECT pv.id FROM phong_van pv WHERE pv.ung_vien_id = uv.id AND COALESCE(pv.trang_thai, '') <> 'huy' ORDER BY pv.id DESC LIMIT 1))`
           : "0"} AS co_danh_gia_phong_van,
                     ${interviewTimeColumn ? `(SELECT pv.${interviewTimeColumn} FROM phong_van pv WHERE pv.ung_vien_id = uv.id${interviewColumns.has("trang_thai") ? " AND COALESCE(pv.trang_thai, '') <> 'huy'" : ""} ORDER BY pv.id DESC LIMIT 1)` : "NULL"} AS thoi_gian_phong_van,
-                    EXISTS (SELECT 1 FROM phong_van pvx INNER JOIN phong_van_nguoi_tham_gia pvt ON pvt.phong_van_id = pvx.id WHERE pvx.ung_vien_id = uv.id AND pvt.nguoi_dung_id = ${Number(req.nguoiDung?.id) || 0})${assignmentColumn ? ` OR EXISTS (SELECT 1 FROM phong_van pvy WHERE pvy.ung_vien_id = uv.id AND pvy.${assignmentColumn} = ${Number(req.nguoiDung?.id) || 0})` : ""} AS duoc_phan_cong
+                    EXISTS (SELECT 1 FROM phong_van pvx INNER JOIN phong_van_nguoi_tham_gia pvt ON pvt.phong_van_id = pvx.id WHERE pvx.ung_vien_id = uv.id AND pvt.nguoi_dung_id = ${Number(req.nguoiDung?.id) || 0}) AS duoc_phan_cong
                     ${scoreSelect},
                     ${analysisDataColumn ? `pa.${analysisDataColumn} AS du_lieu_phan_tich` : "NULL AS du_lieu_phan_tich"}
                 FROM ung_vien uv
@@ -788,22 +690,10 @@ router.get(
           ? "sdt"
           : null;
       const fields = [
-        "id", "dot_tuyen_id", "ho_ten", "email", "dia_chi", "linkedin",
-        "github", "trang_thai", "nguon", "ngay_tao",
+        "id", "dot_tuyen_id", "ho_ten", "email", "trang_thai", "ngay_tao",
       ].filter((field) => candidateColumns.has(field)).map((field) => `uv.${field}`);
       if (phoneColumn) fields.push(`uv.${phoneColumn} AS so_dien_thoai`);
       fields.push("dt.ten_dot AS ten_dot_tuyen");
-      const assignmentColumn = req.nguoiDung?.vai_tro === "interviewer"
-        ? await layCotNguoiPhongVan()
-        : null;
-      if (req.nguoiDung?.vai_tro === "interviewer" && !assignmentColumn) {
-        await db.query(`CREATE TABLE IF NOT EXISTS phong_van_nguoi_tham_gia (
-                    phong_van_id INT NOT NULL, nguoi_dung_id INT NOT NULL,
-                    ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY (phong_van_id, nguoi_dung_id),
-                    KEY idx_pv_tham_gia_nguoi_dung (nguoi_dung_id)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
-      }
       const [candidateRows] = await db.query(`
                 SELECT ${fields.join(", ")}
                 FROM ung_vien uv
@@ -838,7 +728,7 @@ router.get(
       const canSeeInternalReview = ["admin", "manager", "hr"].includes(req.nguoiDung?.vai_tro);
       const reviewMeta = canSeeInternalReview
         ? await layBanGhiHoSo(id)
-        : { lich_su_lien_he: [] };
+        : {};
       const [jdColumns] = await db.query("SHOW COLUMNS FROM jd");
       const jdColumnNames = new Set(jdColumns.map((column) => column.Field));
       const jdSelect = ["id", "tieu_de", "mo_ta", "yeu_cau", "tieu_chi", "ky_nang"]
@@ -1122,7 +1012,6 @@ router.post(
         throw new Error("Bảng phân tích AI không hỗ trợ lưu kết quả theo ứng viên.");
       }
 
-      await damBaoBangHoSoHR();
       connection = await db.getConnection();
       await connection.beginTransaction();
 
@@ -1130,7 +1019,10 @@ router.post(
         ho_ten: extraction.ho_ten,
         email: extraction.email || null,
       };
-      if (phoneColumn) candidateUpdates[phoneColumn] = extraction.so_dien_thoai || null;
+      // Số điện thoại AI đọc từ CV: chuẩn hóa về dạng 0xxxxxxxxx nếu được, để HR sửa hồ sơ không bị báo sai định dạng.
+      const sdtAI = String(extraction.so_dien_thoai || "").trim();
+      const sdtAIChuan = sdtAI.replace(/[\s.\-()]/g, "").replace(/^\+?84(?=\d{9}$)/, "0");
+      if (phoneColumn) candidateUpdates[phoneColumn] = (/^0\d{9}$/.test(sdtAIChuan) ? sdtAIChuan : sdtAI) || null;
       const updateFields = Object.entries(candidateUpdates)
         .filter(([field, value]) => candidateColumns.has(field) && value);
       if (updateFields.length) {
@@ -1183,17 +1075,11 @@ router.post(
       }
 
       await connection.query(`
-                INSERT INTO ung_vien_review (
-                    ung_vien_id, diem_ghi_de, de_xuat_ghi_de, ly_do_ghi_de,
-                    nguoi_ghi_de_id, ngay_ghi_de
-                ) VALUES (?, ?, ?, ?, ?, NOW())
-                ON DUPLICATE KEY UPDATE
-                    diem_ghi_de = VALUES(diem_ghi_de),
-                    de_xuat_ghi_de = VALUES(de_xuat_ghi_de),
-                    ly_do_ghi_de = VALUES(ly_do_ghi_de),
-                    nguoi_ghi_de_id = VALUES(nguoi_ghi_de_id),
-                    ngay_ghi_de = NOW()
-            `, [candidateId, finalScore, recommendation, reason, Number(req.nguoiDung?.id) || null]);
+                UPDATE ung_vien
+                SET diem_ghi_de = ?, de_xuat_ghi_de = ?, ly_do_ghi_de = ?,
+                    nguoi_ghi_de_id = ?, ngay_ghi_de = NOW()
+                WHERE id = ?
+            `, [finalScore, recommendation, reason, Number(req.nguoiDung?.id) || null, candidateId]);
 
       await connection.commit();
       res.status(200).json({
@@ -1214,114 +1100,6 @@ router.post(
   },
 );
 
-router.post(
-  "/hoi-ai",
-  kiemTraDangNhap,
-  laQuyenHR,
-  async function(req, res) {
-    try {
-      const cauHoi = chuanHoaChuoi(req.body?.cau_hoi, 2000);
-      if (!cauHoi) return res.status(400).json({ message: "Vui lòng nhập câu hỏi." });
-      const candidateId = Number(req.body?.ung_vien_id);
-      const cvId = Number(req.body?.cv_id);
-      const jdId = Number(req.body?.jd_id);
-      let context = "";
-      if (candidateId) {
-        const [rows] = await db.query(`
-                    SELECT uv.ho_ten, uv.email, uv.trang_thai, dt.ten_dot AS ten_dot_tuyen
-                    FROM ung_vien uv
-                    LEFT JOIN dot_tuyen dt ON dt.id = uv.dot_tuyen_id
-                    WHERE uv.id = ? LIMIT 1
-                `, [candidateId]);
-        if (rows.length) context += `\nỨng viên: ${JSON.stringify(rows[0])}`;
-      }
-      if (cvId) {
-        const [rows] = await db.query("SELECT id, ten_file, loai_file, kich_thuoc FROM cv WHERE id = ? LIMIT 1", [cvId]);
-        if (rows.length) context += `\nCV: ${JSON.stringify(rows[0])}`;
-      }
-      if (jdId) {
-        const [rows] = await db.query("SELECT id, tieu_de, mo_ta, yeu_cau, ky_nang, tieu_chi FROM jd WHERE id = ? LIMIT 1", [jdId]);
-        if (rows.length) context += `\nJD: ${JSON.stringify(rows[0])}`;
-      }
-      const result = await goiAI(
-        "Bạn là trợ lý tuyển dụng. Trả lời bằng tiếng Việt, ngắn gọn, dựa trên dữ liệu được cung cấp. Không suy đoán các thông tin không có trong dữ liệu.",
-        `<du_lieu>${context}</du_lieu>\n<cau_hoi>${cauHoi}</cau_hoi>`,
-        2048,
-      );
-      res.json({ tra_loi: String(result.text || "").trim() });
-    } catch (error) {
-      console.error("POST /api/cv/hoi-ai:", error);
-      res.status(error.status || 500).json({ message: error.message || "Không thể hỏi AI." });
-    }
-  },
-);
-
-router.put(
-  "/review/:id/notes",
-  kiemTraDangNhap,
-  laQuyenHR,
-  async function(req, res) {
-    try {
-      const id = Number(req.params.id);
-      const note = chuanHoaChuoi(req.body?.ghi_chu_noi_bo, 5000);
-      const salary = chuanHoaChuoi(req.body?.muc_luong_mong_muon, 100);
-      if (!Number.isInteger(id) || id <= 0) {
-        return res.status(400).json({ message: "ID ứng viên không hợp lệ." });
-      }
-      await damBaoBangHoSoHR();
-      await db.query(`
-                INSERT INTO ung_vien_review (ung_vien_id, ghi_chu_noi_bo, muc_luong_mong_muon)
-                VALUES (?, ?, ?)
-                ON DUPLICATE KEY UPDATE
-                    ghi_chu_noi_bo = VALUES(ghi_chu_noi_bo),
-                    muc_luong_mong_muon = VALUES(muc_luong_mong_muon)
-            `, [id, note || null, salary || null]);
-      res.json({ message: "Đã lưu ghi chú và mức lương mong muốn." });
-    } catch (error) {
-      console.error("PUT /api/cv/review/:id/notes:", error);
-      res.status(500).json({ message: "Không lưu được ghi chú ứng viên." });
-    }
-  },
-);
-
-router.post(
-  "/review/:id/contact",
-  kiemTraDangNhap,
-  laQuyenHR,
-  async function(req, res) {
-    try {
-      const id = Number(req.params.id);
-      const loai = ["goi_dien", "email", "phong_van", "khac"].includes(req.body?.loai)
-        ? req.body.loai
-        : null;
-      const noiDung = chuanHoaChuoi(req.body?.noi_dung, 1500);
-      const ketQua = chuanHoaChuoi(req.body?.ket_qua, 200);
-      if (!Number.isInteger(id) || id <= 0 || !loai || !noiDung) {
-        return res.status(400).json({ message: "Vui lòng nhập loại và nội dung liên hệ." });
-      }
-      await damBaoBangHoSoHR();
-      const current = await layBanGhiHoSoHR(id);
-      const history = Array.isArray(current.lich_su_lien_he) ? current.lich_su_lien_he : [];
-      history.unshift({
-        loai,
-        noi_dung: noiDung,
-        ket_qua: ketQua,
-        nguoi_tao: chuanHoaChuoi(req.nguoiDung?.ho_ten || req.nguoiDung?.email || "", 150),
-        ngay_tao: new Date().toISOString(),
-      });
-      await db.query(`
-                INSERT INTO ung_vien_review (ung_vien_id, lich_su_lien_he)
-                VALUES (?, ?)
-                ON DUPLICATE KEY UPDATE lich_su_lien_he = VALUES(lich_su_lien_he)
-            `, [id, JSON.stringify(history.slice(0, 100))]);
-      res.status(201).json({ message: "Đã lưu lịch sử liên hệ." });
-    } catch (error) {
-      console.error("POST /api/cv/review/:id/contact:", error);
-      res.status(500).json({ message: "Không lưu được lịch sử liên hệ." });
-    }
-  },
-);
-
 router.put(
   "/review/:id/override",
   kiemTraDangNhap,
@@ -1332,7 +1110,6 @@ router.put(
       if (!Number.isInteger(id) || id <= 0) {
         return res.status(400).json({ message: "ID ứng viên không hợp lệ." });
       }
-      await damBaoBangHoSoHR();
       if (req.body?.du_lieu_phan_tich && typeof req.body.du_lieu_phan_tich === "object" && !Array.isArray(req.body.du_lieu_phan_tich)) {
         const editedAnalysis = req.body.du_lieu_phan_tich;
         const analysisColumns = await layCotBang("phan_tich_ai");
@@ -1357,10 +1134,10 @@ router.put(
       }
       if (req.body?.xoa_ghi_de === true) {
         await db.query(`
-                    UPDATE ung_vien_review
+                    UPDATE ung_vien
                     SET diem_ghi_de = NULL, de_xuat_ghi_de = NULL, ly_do_ghi_de = NULL,
                         nguoi_ghi_de_id = NULL, ngay_ghi_de = NULL
-                    WHERE ung_vien_id = ?
+                    WHERE id = ?
                 `, [id]);
         return res.json({ message: "Đã xóa đánh giá ghi đè." });
       }
@@ -1374,18 +1151,13 @@ router.put(
           message: "Điểm, đánh giá và lý do ghi đè là bắt buộc.",
         });
       }
-      await db.query(`
-                INSERT INTO ung_vien_review (
-                    ung_vien_id, diem_ghi_de, de_xuat_ghi_de, ly_do_ghi_de,
-                    nguoi_ghi_de_id, ngay_ghi_de
-                ) VALUES (?, ?, ?, ?, ?, NOW())
-                ON DUPLICATE KEY UPDATE
-                    diem_ghi_de = VALUES(diem_ghi_de),
-                    de_xuat_ghi_de = VALUES(de_xuat_ghi_de),
-                    ly_do_ghi_de = VALUES(ly_do_ghi_de),
-                    nguoi_ghi_de_id = VALUES(nguoi_ghi_de_id),
-                    ngay_ghi_de = NOW()
-            `, [id, score, recommendation, reason, Number(req.nguoiDung?.id) || null]);
+      const [result] = await db.query(`
+                UPDATE ung_vien
+                SET diem_ghi_de = ?, de_xuat_ghi_de = ?, ly_do_ghi_de = ?,
+                    nguoi_ghi_de_id = ?, ngay_ghi_de = NOW()
+                WHERE id = ?
+            `, [score, recommendation, reason, Number(req.nguoiDung?.id) || null, id]);
+      if (!result.affectedRows) return res.status(404).json({ message: "Không tìm thấy ứng viên." });
       res.json({ message: "Đã lưu đánh giá của người phụ trách." });
     } catch (error) {
       console.error("PUT /api/cv/review/:id/override:", error);
@@ -1394,298 +1166,7 @@ router.put(
   },
 );
 
-router.get(
-  "/",
-  kiemTraDangNhap,
-  async function(req, res) {
-    try {
-      const [rows] = await db.query(`
-                SELECT
-                    cv.id,
-                    cv.ung_vien_id,
-                    cv.ten_file,
-                    cv.duong_dan,
-                    cv.loai_file,
-                    cv.kich_thuoc,
-                    cv.noi_dung,
-                    cv.la_ban_chinh,
-                    cv.ngay_tai_len,
-                    uv.ho_ten,
-                    uv.email,
-                    uv.so_dien_thoai,
-                    uv.dot_tuyen_id,
-                    dt.ten_dot AS ten_dot_tuyen
-                FROM cv
-                INNER JOIN ung_vien uv
-                    ON uv.id = cv.ung_vien_id
-                LEFT JOIN dot_tuyen dt
-                    ON dt.id = uv.dot_tuyen_id
-                ORDER BY
-                    cv.ngay_tai_len DESC,
-                    cv.id DESC
-            `);
-
-      res.json(rows);
-    } catch (error) {
-      console.error(
-        "Lỗi lấy danh sách CV:",
-        error,
-      );
-
-      res.status(500).json({
-        message:
-          "Không lấy được danh sách CV",
-      });
-    }
-  },
-);
-
 // UPLOAD CV
-
-router.post(
-  "/upload",
-  kiemTraDangNhap,
-  kiemTraVaiTro(
-    "admin",
-    "manager",
-    "hr",
-  ),
-  upload.single("file"),
-  async function(req, res) {
-    let connection;
-    let duongDanDaLuu = null;
-
-    try {
-      const ungVienId =
-        Number(req.body.ung_vien_id);
-
-      const laBanChinh =
-        Number(req.body.la_ban_chinh) === 1
-          ? 1
-          : 0;
-
-      if (!ungVienId) {
-        return res.status(400).json({
-          message:
-            "Chưa chọn ứng viên",
-        });
-      }
-
-      if (!req.file) {
-        return res.status(400).json({
-          message:
-            "Chưa chọn file CV",
-        });
-      }
-      const kiemTraDaHuyUploadDon = () => {
-        if (req.aborted || res.destroyed) {
-          const error = new Error("Người dùng đã hủy tải CV.");
-          error.code = "UPLOAD_CANCELLED";
-          throw error;
-        }
-      };
-      kiemTraDaHuyUploadDon();
-
-      const [ungVienRows] =
-        await db.query(
-          `
-                    SELECT id
-                    FROM ung_vien
-                    WHERE id = ?
-                    LIMIT 1
-                    `,
-          [ungVienId],
-        );
-
-      if (ungVienRows.length === 0) {
-        if (req.file.path && fs.existsSync(req.file.path)) {
-          fs.unlinkSync(
-            req.file.path,
-          );
-        }
-
-        return res.status(404).json({
-          message:
-            "Không tìm thấy ứng viên",
-        });
-      }
-
-      const tenFile =
-        req.file.originalname;
-
-      const loaiFile =
-        req.file.mimetype ||
-        layMimeType(
-          null,
-          tenFile,
-        );
-
-      const kichThuoc =
-        req.file.size;
-
-      // Lưu file
-
-      const tenBlob = taoTenFile(tenFile);
-      const blob = await put(`cv/${tenBlob}`, req.file.buffer, {
-        access: "private",
-        contentType: loaiFile,
-      });
-      duongDanDaLuu = blob.url;
-      kiemTraDaHuyUploadDon();
-
-      connection =
-        await db.getConnection();
-
-      await connection.beginTransaction();
-
-      // Nếu CV mới là bản chính
-
-      if (laBanChinh === 1) {
-        await connection.query(
-          `
-                    UPDATE cv
-                    SET la_ban_chinh = 0
-                    WHERE ung_vien_id = ?
-                    `,
-          [ungVienId],
-        );
-      }
-
-      const [result] =
-        await connection.query(
-          `
-                    INSERT INTO cv (
-                        ung_vien_id,
-                        ten_file,
-                        duong_dan,
-                        loai_file,
-                        kich_thuoc,
-                        noi_dung,
-                        la_ban_chinh,
-                        ngay_tai_len
-                    )
-                    VALUES (
-                        ?, ?, ?, ?, ?, NULL, ?, NOW()
-                    )
-                    `,
-          [
-            ungVienId,
-            tenFile,
-            duongDanDaLuu,
-            loaiFile,
-            kichThuoc,
-            laBanChinh,
-          ],
-        );
-
-      kiemTraDaHuyUploadDon();
-      await connection.commit();
-
-      res.status(201).json({
-        message:
-          "Tải CV thành công",
-        id: result.insertId,
-        duong_dan:
-          duongDanDaLuu,
-      });
-    } catch (error) {
-      if (connection) {
-        try {
-          await connection.rollback();
-        } catch (rollbackError) {
-          console.error(
-            "Lỗi rollback:",
-            rollbackError,
-          );
-        }
-      }
-
-      // Nếu upload Blob thành công nhưng DB lỗi
-
-      if (
-        duongDanDaLuu &&
-        laUrlBlob(duongDanDaLuu)
-      ) {
-        await xoaFileCV(
-          duongDanDaLuu,
-        );
-      }
-
-      // Nếu local upload thành công nhưng DB lỗi
-
-      if (
-        req.file &&
-        req.file.path
-      ) {
-        try {
-          if (
-            fs.existsSync(
-              req.file.path,
-            )
-          ) {
-            fs.unlinkSync(
-              req.file.path,
-            );
-          }
-        } catch (fileError) {
-          console.error(
-            "Lỗi xóa file sau khi upload thất bại:",
-            fileError,
-          );
-        }
-      }
-
-      if (error.code === "UPLOAD_CANCELLED" || req.aborted || res.destroyed) {
-        return;
-      }
-      console.error(
-        "Lỗi upload CV:",
-        error,
-      );
-
-      if (
-        error instanceof
-        multer.MulterError
-      ) {
-        if (
-          error.code ===
-          "LIMIT_FILE_SIZE"
-        ) {
-          return res.status(400).json({
-            message:
-              `File CV không được vượt quá ${MAX_FILE_SIZE_MB} MB`,
-          });
-        }
-
-        return res.status(400).json({
-          message:
-            "Upload file thất bại",
-        });
-      }
-
-      if (
-        error.message &&
-        error.message.includes(
-          "Chỉ cho phép file",
-        )
-      ) {
-        return res.status(400).json({
-          message:
-            error.message,
-        });
-      }
-
-      res.status(500).json({
-        message:
-          "Không thể lưu thông tin CV",
-      });
-    } finally {
-      if (connection) {
-        connection.release();
-      }
-    }
-  },
-);
 
 router.post(
   "/upload-dot-tuyen",
@@ -1775,7 +1256,6 @@ router.post(
       const candidateInsert = {
         dot_tuyen_id: dotTuyenId,
         ho_ten: "",
-        nguon: "Tải lên",
         trang_thai: "moi",
         ghi_chu: null,
       };
@@ -1786,7 +1266,6 @@ router.post(
         loai_file: "",
         kich_thuoc: 0,
         nguoi_tai: Number(req.nguoiDung?.id),
-        noi_dung: null,
         la_ban_chinh: 1,
         ngay_tai_len: new Date(),
         ngay_tai: new Date(),
@@ -1885,515 +1364,12 @@ router.post(
   },
 );
 
-// THAY THẾ CV HIỆN TẠI CỦA ỨNG VIÊN
-router.post(
-  "/ung-vien/:ungVienId/thay-the",
-  kiemTraDangNhap,
-  kiemTraVaiTro("admin", "manager", "hr"),
-  upload.single("file"),
-  async function(req, res) {
-    let connection;
-    let newPath = null;
-    try {
-      const candidateId = Number(req.params.ungVienId);
-      if (!Number.isInteger(candidateId) || candidateId <= 0) {
-        return res.status(400).json({ message: "ID ứng viên không hợp lệ." });
-      }
-      if (!req.file) return res.status(400).json({ message: "Vui lòng chọn file CV mới." });
-
-      const fileName = path.basename(req.file.originalname);
-      const mimeType = req.file.mimetype || layMimeType(null, fileName);
-      const blob = await put(`cv/${taoTenFile(fileName)}`, req.file.buffer, {
-        access: "private",
-        contentType: mimeType,
-      });
-      newPath = blob.url;
-
-      connection = await db.getConnection();
-      await connection.beginTransaction();
-      const [candidateRows] = await connection.query(
-        "SELECT id FROM ung_vien WHERE id = ? LIMIT 1", [candidateId]);
-      if (!candidateRows.length) throw new Error("Không tìm thấy ứng viên.");
-
-      const [oldRows] = await connection.query(
-        "SELECT id, duong_dan FROM cv WHERE ung_vien_id = ? ORDER BY la_ban_chinh DESC, ngay_tai_len DESC, id DESC",
-        [candidateId]);
-      let cvId;
-      if (oldRows.length) {
-        cvId = oldRows[0].id;
-        await connection.query(
-          `UPDATE cv SET ten_file = ?, duong_dan = ?, loai_file = ?, kich_thuoc = ?, noi_dung = NULL, la_ban_chinh = 1, ngay_tai_len = NOW() WHERE id = ?`,
-          [fileName, newPath, mimeType, req.file.size, cvId]);
-        if (oldRows.length > 1) {
-          await connection.query("DELETE FROM cv WHERE ung_vien_id = ? AND id <> ?", [candidateId, cvId]);
-        }
-      } else {
-        const [insertResult] = await connection.query(
-          `INSERT INTO cv (ung_vien_id, ten_file, duong_dan, loai_file, kich_thuoc, noi_dung, la_ban_chinh, ngay_tai_len) VALUES (?, ?, ?, ?, ?, NULL, 1, NOW())`,
-          [candidateId, fileName, newPath, mimeType, req.file.size]);
-        cvId = insertResult.insertId;
-      }
-      await connection.commit();
-      const oldPaths = oldRows.map(row => row.duong_dan).filter(old => old && old !== newPath);
-      for (const oldPath of oldPaths) await xoaFileCV(oldPath);
-      return res.json({ message: "Đã thay thế CV. Đang tự động phân tích lại…", cv_id: cvId, ung_vien_id: candidateId });
-    } catch (error) {
-      if (connection) { try { await connection.rollback(); } catch (_) { } }
-      if (newPath) await xoaFileCV(newPath);
-      if (req.file?.path && fs.existsSync(req.file.path)) {
-        try { fs.unlinkSync(req.file.path); } catch (_) { }
-      }
-      console.error("Lỗi thay thế CV:", error);
-      return res.status(500).json({ message: error.message || "Không thể thay thế CV." });
-    } finally {
-      if (connection) connection.release();
-    }
-  },
-);
-
 // TẢI CV
-
-router.get(
-  "/:id/tai-xuong",
-  kiemTraDangNhap,
-  kiemTraVaiTro("admin", "manager", "hr", "interviewer"),
-  async function(req, res) {
-    try {
-      const id = Number(
-        req.params.id,
-      );
-
-      if (!id) {
-        return res.status(400).json({
-          message:
-            "ID CV không hợp lệ",
-        });
-      }
-
-      const [rows] = await db.query(
-        `SELECT cv.id, ten_file, duong_dan, loai_file, kich_thuoc
-                 FROM cv
-                 INNER JOIN ung_vien uv ON uv.id = cv.ung_vien_id
-                 WHERE cv.id = ? LIMIT 1`,
-        [id],
-      );
-
-      if (rows.length === 0) {
-        return res.status(404).json({
-          message:
-            "Không tìm thấy CV",
-        });
-      }
-
-      const cv = rows[0];
-
-      if (!cv.duong_dan) {
-        return res.status(404).json({
-          message:
-            "CV chưa có file lưu trữ",
-        });
-      }
-
-      // Vercel Blob private: chỉ trả file sau khi route đã xác thực và kiểm tra quyền.
-      if (laUrlBlob(cv.duong_dan)) {
-        const blob = await get(cv.duong_dan, { access: "private" });
-        if (!blob || blob.statusCode !== 200 || !blob.stream) {
-          return res.status(404).json({ message: "Không tìm thấy CV trong kho lưu trữ riêng tư" });
-        }
-        const tenFile = cv.ten_file || "CV-ung-vien";
-        res.setHeader("Content-Type", cv.loai_file || blob.blob.contentType || layMimeType(null, tenFile));
-        res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(tenFile)}`);
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        res.setHeader("Cache-Control", "private, no-store");
-        if (cv.kich_thuoc) res.setHeader("Content-Length", String(cv.kich_thuoc));
-        Readable.fromWeb(blob.stream).on("error", error => {
-          console.error("Lỗi đọc CV từ Blob private:", error);
-          if (!res.headersSent) res.status(500);
-          res.end();
-        }).pipe(res);
-        return;
-      }
-
-      // File local
-
-      const duongDanFile = path.resolve(thuMucDuAn, cv.duong_dan);
-
-      const thuMucGoc = path.resolve(thuMucUpload);
-
-      const duongDanChuan =
-        path.normalize(
-          duongDanFile,
-        );
-
-      const thuMucChuan =
-        path.normalize(
-          thuMucGoc,
-        );
-
-      if (
-        duongDanChuan !==
-        thuMucChuan &&
-        !duongDanChuan.startsWith(
-          thuMucChuan +
-          path.sep,
-        )
-      ) {
-        return res.status(403).json({
-          message:
-            "Đường dẫn file không hợp lệ",
-        });
-      }
-
-      if (
-        !fs.existsSync(
-          duongDanFile,
-        )
-      ) {
-        return res.status(404).json({
-          message:
-            "Không tìm thấy file CV trên máy chủ",
-        });
-      }
-
-      const tenFile =
-        cv.ten_file ||
-        "CV-ung-vien";
-
-      const contentType =
-        cv.loai_file ||
-        layMimeType(
-          null,
-          tenFile,
-        );
-
-      res.setHeader(
-        "Content-Type",
-        contentType,
-      );
-
-      res.setHeader(
-        "Content-Disposition",
-        `attachment; filename*=UTF-8''${encodeURIComponent(
-          tenFile,
-        )}`,
-      );
-
-      if (cv.kich_thuoc) {
-        res.setHeader(
-          "Content-Length",
-          String(
-            cv.kich_thuoc,
-          ),
-        );
-      }
-
-      res.download(
-        duongDanFile,
-        tenFile,
-        function(error) {
-          if (error) {
-            console.error(
-              "Lỗi gửi file CV:",
-              error,
-            );
-
-            if (
-              !res.headersSent
-            ) {
-              res.status(500).json({
-                message:
-                  "Không thể tải file CV",
-              });
-            }
-          }
-        },
-      );
-    } catch (error) {
-      console.error(
-        "Lỗi tải CV:",
-        error,
-      );
-
-      if (!res.headersSent) {
-        res.status(500).json({
-          message:
-            "Không thể tải file CV",
-        });
-      }
-    }
-  },
-);
 
 // CHI TIẾT CV
 
-router.get(
-  "/:id",
-  kiemTraDangNhap,
-  async function(req, res) {
-    try {
-      const id = Number(
-        req.params.id,
-      );
-
-      if (!id) {
-        return res.status(400).json({
-          message:
-            "ID CV không hợp lệ",
-        });
-      }
-
-      const [rows] =
-        await db.query(
-          `
-                    SELECT
-                        cv.id,
-                        cv.ung_vien_id,
-                        cv.ten_file,
-                        cv.duong_dan,
-                        cv.loai_file,
-                        cv.kich_thuoc,
-                        cv.noi_dung,
-                        cv.la_ban_chinh,
-                        cv.ngay_tai_len,
-                        uv.ho_ten,
-                        uv.email,
-                        uv.so_dien_thoai,
-                        uv.dot_tuyen_id,
-                        dt.ten_dot AS ten_dot_tuyen
-                    FROM cv
-                    INNER JOIN ung_vien uv
-                        ON uv.id = cv.ung_vien_id
-                    LEFT JOIN dot_tuyen dt
-                        ON dt.id = uv.dot_tuyen_id
-                    WHERE cv.id = ?
-                    LIMIT 1
-                    `,
-          [id],
-        );
-
-      if (rows.length === 0) {
-        return res.status(404).json({
-          message:
-            "Không tìm thấy CV",
-        });
-      }
-
-      res.json(rows[0]);
-    } catch (error) {
-      console.error(
-        "Lỗi lấy chi tiết CV:",
-        error,
-      );
-
-      res.status(500).json({
-        message:
-          "Không lấy được thông tin CV",
-      });
-    }
-  },
-);
-
 // ĐẶT CV BẢN CHÍNH
 
-router.put(
-  "/:id/dat-ban-chinh",
-  kiemTraDangNhap,
-  kiemTraVaiTro(
-    "admin",
-    "manager",
-    "hr",
-  ),
-  async function(req, res) {
-    let connection;
-
-    try {
-      const id = Number(
-        req.params.id,
-      );
-
-      if (!id) {
-        return res.status(400).json({
-          message:
-            "ID CV không hợp lệ",
-        });
-      }
-
-      const [rows] =
-        await db.query(
-          `
-                    SELECT
-                        id,
-                        ung_vien_id
-                    FROM cv
-                    WHERE id = ?
-                    LIMIT 1
-                    `,
-          [id],
-        );
-
-      if (rows.length === 0) {
-        return res.status(404).json({
-          message:
-            "Không tìm thấy CV",
-        });
-      }
-
-      const ungVienId =
-        rows[0].ung_vien_id;
-
-      connection =
-        await db.getConnection();
-
-      await connection.beginTransaction();
-
-      await connection.query(
-        `
-                UPDATE cv
-                SET la_ban_chinh = 0
-                WHERE ung_vien_id = ?
-                `,
-        [ungVienId],
-      );
-
-      await connection.query(
-        `
-                UPDATE cv
-                SET la_ban_chinh = 1
-                WHERE id = ?
-                `,
-        [id],
-      );
-
-      await connection.commit();
-
-      res.json({
-        message:
-          "Đã đặt CV làm bản chính",
-      });
-    } catch (error) {
-      if (connection) {
-        try {
-          await connection.rollback();
-        } catch (rollbackError) {
-          console.error(
-            "Lỗi rollback:",
-            rollbackError,
-          );
-        }
-      }
-
-      console.error(
-        "Lỗi đặt CV bản chính:",
-        error,
-      );
-
-      res.status(500).json({
-        message:
-          "Không thể đặt CV làm bản chính",
-      });
-    } finally {
-      if (connection) {
-        connection.release();
-      }
-    }
-  },
-);
-
 // XÓA CV
-
-router.delete(
-  "/:id",
-  kiemTraDangNhap,
-  kiemTraVaiTro(
-    "admin",
-    "manager",
-  ),
-  async function(req, res) {
-    try {
-      const id = Number(
-        req.params.id,
-      );
-
-      if (!id) {
-        return res.status(400).json({
-          message:
-            "ID CV không hợp lệ",
-        });
-      }
-
-      const [rows] =
-        await db.query(
-          `
-                    SELECT
-                        id,
-                        duong_dan
-                    FROM cv
-                    WHERE id = ?
-                    LIMIT 1
-                    `,
-          [id],
-        );
-
-      if (rows.length === 0) {
-        return res.status(404).json({
-          message:
-            "Không tìm thấy CV",
-        });
-      }
-
-      const duongDan =
-        rows[0].duong_dan;
-
-      await db.query(
-        `
-                DELETE FROM cv
-                WHERE id = ?
-                `,
-        [id],
-      );
-
-      if (duongDan) {
-        await xoaFileCV(
-          duongDan,
-        );
-      }
-
-      res.json({
-        message:
-          "Đã xóa CV",
-      });
-    } catch (error) {
-      console.error(
-        "Lỗi xóa CV:",
-        error,
-      );
-
-      res.status(500).json({
-        message:
-          "Không thể xóa CV",
-      });
-    }
-  },
-);
-
-router.post("/review/:id/decision", kiemTraDangNhap, async function(req, res) {
-  try {
-    const id = Number(req.params.id);
-    const ketQua = req.body?.ket_qua;
-    if (!Number.isInteger(id) || id <= 0 || !["dat", "rot"].includes(ketQua)) {
-      return res.status(400).json({ message: "Thông tin quyết định ứng viên không hợp lệ." });
-    }
-    const [columns] = await db.query("SHOW COLUMNS FROM ung_vien");
-    const names = new Set(columns.map((column) => column.Field));
-    if (!names.has("trang_thai")) return res.status(400).json({ message: "Bảng ung_vien chưa có cột trang_thai." });
-    const status = ketQua === "dat" ? "cho_phong_van" : "tu_choi";
-    const [result] = await db.query("UPDATE ung_vien SET trang_thai = ? WHERE id = ?", [status, id]);
-    if (!result.affectedRows) return res.status(404).json({ message: "Không tìm thấy ứng viên." });
-    res.json({ message: ketQua === "dat" ? "Đã cập nhật ứng viên sang trạng thái chờ phỏng vấn." : "Đã cập nhật trạng thái từ chối ứng viên.", trang_thai: status });
-  } catch (error) {
-    console.error("POST /api/cv/review/:id/decision:", error);
-    res.status(500).json({ message: "Không cập nhật được quyết định ứng viên." });
-  }
-});
 
 module.exports = router;

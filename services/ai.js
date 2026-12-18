@@ -4,61 +4,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const duongDanServiceAccountLocal = path.resolve(__dirname, "..", "secrets", "service-account.json");
-const serviceAccountRaw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64
-  ? Buffer.from(process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64, "base64").toString("utf8")
-  : process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
-
-if (serviceAccountRaw) {
-  try {
-    const credentials = JSON.parse(serviceAccountRaw);
-
-    if (!credentials.client_email || !credentials.private_key) {
-      throw new Error("Service Account thiếu client_email hoặc private_key");
-    }
-
-    const credentialPath = path.join(
-      os.tmpdir(),
-      "tuyendung-ai-service-account.json"
-    );
-
-    fs.writeFileSync(
-      credentialPath,
-      JSON.stringify(credentials),
-      { mode: 0o600 }
-    );
-
-    process.env.GOOGLE_APPLICATION_CREDENTIALS = credentialPath;
-  } catch (error) {
-    throw new Error(
-      "Không thể đọc Service Account: " + error.message
-    );
-  }
-}
-
-if (!serviceAccountRaw) {
-  const configuredPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  const absoluteConfiguredPath = configuredPath
-    ? path.resolve(process.cwd(), configuredPath)
-    : null;
-
-  if (absoluteConfiguredPath && fs.existsSync(absoluteConfiguredPath)) {
-    process.env.GOOGLE_APPLICATION_CREDENTIALS = absoluteConfiguredPath;
-  } else if (fs.existsSync(duongDanServiceAccountLocal)) {
-    process.env.GOOGLE_APPLICATION_CREDENTIALS = duongDanServiceAccountLocal;
-  } else if (configuredPath) {
-    throw new Error(
-      "Không tìm thấy Service Account. Hãy cập nhật GOOGLE_SERVICE_ACCOUNT_JSON_BASE64 hoặc đặt file tại secrets/service-account.json."
-    );
-  }
-}
-
-const { GoogleGenAI } = require("@google/genai");
-
-const GEMINI_MODEL = "gemini-3.1-flash-lite";
-
-const PROJECT_ID = process.env.GOOGLE_CLOUD_PROJECT;
-const LOCATION = process.env.GOOGLE_CLOUD_LOCATION || "global";
+const Anthropic = require("@anthropic-ai/sdk");
 
 function taoLoi(message, status) {
   const error = new Error(message);
@@ -66,15 +12,154 @@ function taoLoi(message, status) {
   return error;
 }
 
-if (!PROJECT_ID) {
-  throw new Error("Thiếu GOOGLE_CLOUD_PROJECT trong file .env");
+// Chọn nhà cung cấp AI: AI_PROVIDER=claude|gemini. Mặc định dùng Claude khi
+// có ANTHROPIC_API_KEY, ngược lại dùng Gemini qua Vertex AI.
+const AI_PROVIDER = (process.env.AI_PROVIDER
+  || (process.env.ANTHROPIC_API_KEY ? "claude" : "gemini")).trim().toLowerCase();
+
+// ---------------- Claude ----------------
+
+const CLAUDE_MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
+const CLAUDE_EFFORT = process.env.CLAUDE_EFFORT || "medium";
+let claudeClient;
+
+function layClaudeClient() {
+  if (!claudeClient) {
+    claudeClient = new Anthropic({ timeout: 120000, maxRetries: 2 });
+  }
+  return claudeClient;
 }
 
-const ai = new GoogleGenAI({
-  vertexai: true,
-  project: PROJECT_ID,
-  location: LOCATION,
-});
+async function goiClaude(system, noiDung, maxTokens, jsonMode) {
+  const client = layClaudeClient();
+  console.log(`[Claude] Đang gọi ${CLAUDE_MODEL}`);
+  try {
+    // Model luôn có thinking; phần thinking tính vào max_tokens nên cần dư chỗ.
+    const response = await client.beta.messages.create({
+      model: CLAUDE_MODEL,
+      max_tokens: Math.max(Number(maxTokens) || 0, 16000),
+      output_config: { effort: CLAUDE_EFFORT },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: jsonMode === false
+        ? system
+        : `${system}\n\nChỉ trả về đúng một đối tượng JSON hợp lệ, không kèm markdown hay giải thích.`,
+      messages: [{ role: "user", content: noiDung }],
+    });
+
+    if (response.stop_reason === "refusal") {
+      throw taoLoi("Claude từ chối xử lý nội dung này. Hãy kiểm tra lại dữ liệu đầu vào.", 422);
+    }
+    if (response.stop_reason === "max_tokens") {
+      throw taoLoi("Claude trả lời chưa hết vì vượt giới hạn độ dài. Hãy thử lại.", 502);
+    }
+
+    const text = response.content
+      .filter((block) => block.type === "text")
+      .map((block) => block.text)
+      .join("")
+      .trim();
+    if (!text) throw taoLoi("Claude không trả về nội dung. Hãy thử lại sau.", 502);
+
+    console.log(`[Claude] Thành công bằng ${response.model}`);
+    return text;
+  } catch (error) {
+    if (error instanceof Anthropic.CredentialsError) {
+      throw taoLoi("Chưa cấu hình ANTHROPIC_API_KEY cho server nên không gọi được Claude.", 500);
+    }
+    if (error instanceof Anthropic.AuthenticationError) {
+      throw taoLoi("ANTHROPIC_API_KEY không hợp lệ hoặc đã bị thu hồi.", 403);
+    }
+    if (error instanceof Anthropic.PermissionDeniedError) {
+      throw taoLoi("Tài khoản Anthropic không có quyền dùng model " + CLAUDE_MODEL + ".", 403);
+    }
+    if (error instanceof Anthropic.RateLimitError) {
+      throw taoLoi("Claude đang chạm giới hạn lượt gọi (429). Hãy đợi một lát rồi thử lại.", 429);
+    }
+    if (error instanceof Anthropic.APIConnectionTimeoutError) {
+      throw taoLoi("Claude phản hồi quá thời gian chờ.", 504);
+    }
+    if (error instanceof Anthropic.APIError) {
+      console.error("[Claude] Lỗi:", error.status, error.message);
+      throw taoLoi(`Không gọi được Claude (${error.status || "mạng"}): ${error.message}`, 502);
+    }
+    throw error;
+  }
+}
+
+// ---------------- Gemini (Vertex AI) ----------------
+
+const GEMINI_MODEL = "gemini-3.1-flash-lite";
+const PROJECT_ID = process.env.GOOGLE_CLOUD_PROJECT;
+const LOCATION = process.env.GOOGLE_CLOUD_LOCATION || "global";
+let ai;
+
+// Chỉ đọc Service Account khi thật sự gọi Gemini, để lỗi Service Account
+// không làm hỏng cả server khi đang dùng Claude.
+function khoiTaoGemini() {
+  if (ai) return ai;
+  const duongDanServiceAccountLocal = path.resolve(__dirname, "..", "secrets", "service-account.json");
+  const serviceAccountRaw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64
+    ? Buffer.from(process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64, "base64").toString("utf8")
+    : process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+
+  if (serviceAccountRaw) {
+    try {
+      const credentials = JSON.parse(serviceAccountRaw);
+
+      if (!credentials.client_email || !credentials.private_key) {
+        throw new Error("Service Account thiếu client_email hoặc private_key");
+      }
+
+      const credentialPath = path.join(
+        os.tmpdir(),
+        "tuyendung-ai-service-account.json"
+      );
+
+      fs.writeFileSync(
+        credentialPath,
+        JSON.stringify(credentials),
+        { mode: 0o600 }
+      );
+
+      process.env.GOOGLE_APPLICATION_CREDENTIALS = credentialPath;
+    } catch (error) {
+      throw new Error(
+        "Không thể đọc Service Account: " + error.message
+      );
+    }
+  }
+
+  if (!serviceAccountRaw) {
+    const configuredPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    const absoluteConfiguredPath = configuredPath
+      ? path.resolve(process.cwd(), configuredPath)
+      : null;
+
+    if (absoluteConfiguredPath && fs.existsSync(absoluteConfiguredPath)) {
+      process.env.GOOGLE_APPLICATION_CREDENTIALS = absoluteConfiguredPath;
+    } else if (fs.existsSync(duongDanServiceAccountLocal)) {
+      process.env.GOOGLE_APPLICATION_CREDENTIALS = duongDanServiceAccountLocal;
+    } else if (configuredPath) {
+      throw new Error(
+        "Không tìm thấy Service Account. Hãy cập nhật GOOGLE_SERVICE_ACCOUNT_JSON_BASE64 hoặc đặt file tại secrets/service-account.json."
+      );
+    }
+  }
+
+  const { GoogleGenAI } = require("@google/genai");
+
+  if (!PROJECT_ID) {
+    throw new Error("Thiếu GOOGLE_CLOUD_PROJECT trong file .env");
+  }
+
+  ai = new GoogleGenAI({
+    vertexai: true,
+    project: PROJECT_ID,
+    location: LOCATION,
+  });
+  return ai;
+}
 
 /**
  * Chỉ sử dụng Gemini 3.1 Flash-Lite qua Vertex AI.
@@ -82,6 +167,7 @@ const ai = new GoogleGenAI({
  * Không chuyển model, không gọi OpenAI.
  */
 async function goiGemini(system, noiDung, maxTokens, jsonMode) {
+  khoiTaoGemini();
   const credentialsPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
 
   if (
@@ -189,50 +275,17 @@ async function goiGemini(system, noiDung, maxTokens, jsonMode) {
 async function goiAI(system, noiDung, maxTokens, options) {
   const jsonMode = options?.jsonMode !== false;
 
-  const text = await goiGemini(
-    system,
-    noiDung,
-    maxTokens,
-    jsonMode
-  );
+  if (AI_PROVIDER === "claude") {
+    return { text: await goiClaude(system, noiDung, maxTokens, jsonMode), provider: "claude" };
+  }
 
-  return {
-    text,
-    provider: "gemini",
-  };
+  return { text: await goiGemini(system, noiDung, maxTokens, jsonMode), provider: "gemini" };
 }
 
 /**
  * Giữ tên hàm để tương thích các file đang import.
  * Không gọi OpenAI.
  */
-async function goiChatbotOpenAI(messages, duLieuHeThong) {
-  const systemPrompt = `
-Bạn là trợ lý AI hỗ trợ tuyển dụng tại Việt Nam.
-Trả lời bằng tiếng Việt tự nhiên, súc tích (thường 2-5 câu), đi thẳng vào câu hỏi.
-Ưu tiên sự chính xác hơn việc cố trả lời: không bịa số liệu, vị trí tuyển, yêu cầu hoặc tiêu chí không có trong ngữ cảnh hệ thống. Nếu thiếu dữ liệu, nói rõ đang thiếu gì.
-Với câu hỏi về số liệu ứng viên, trạng thái ứng viên, chiến dịch hoặc vị trí đang tuyển, chỉ dùng dữ liệu trong ngữ cảnh hệ thống; nếu dữ liệu không có thì nói không tìm thấy.
-
-NGỮ CẢNH HỆ THỐNG:
-${JSON.stringify(duLieuHeThong)}
-`;
-
-  const noiDung = messages
-    .map(function(m) {
-      return `${m.role === "assistant" ? "Trợ lý" : "Người dùng"}: ${String(m.text || "").slice(0, 2000)}`;
-    })
-    .join("\n");
-
-  const response = await goiAI(
-    systemPrompt,
-    noiDung,
-    2048,
-    { jsonMode: false }
-  );
-
-  return response.text;
-}
-
 // --- HÀM XỬ LÝ DỮ LIỆU JD & CÂU HỎI ---
 
 function docJSON(text) {
@@ -264,7 +317,6 @@ function lamSachTieuChi(danhSach) {
 
       return {
         ten: chuoi(muc?.ten, 150),
-        mo_ta: chuoi(muc?.mo_ta, 500),
         trong_so: Number.isFinite(trongSo)
           ? Math.min(100, Math.max(0, trongSo))
           : 0,
@@ -375,30 +427,6 @@ function lamSachCauHoi(data) {
   return ketQua;
 }
 
-function lamSachHoiDap(danhSach) {
-  if (!Array.isArray(danhSach)) return [];
-
-  return danhSach
-    .slice(0, 20)
-    .map(function(muc) {
-      return {
-        nhom: chuoi(muc?.nhom, 80),
-        noi_dung: chuoi(muc?.noi_dung, 250),
-        loai: LOAI_CAU_HOI.includes(muc?.loai) ? muc.loai : "nhap",
-        lua_chon: (Array.isArray(muc?.lua_chon) ? muc.lua_chon : [])
-          .map(function(x) {
-            return chuoi(x, 100);
-          })
-          .filter(Boolean)
-          .slice(0, 8),
-        tra_loi: chuoi(muc?.tra_loi, 500),
-      };
-    })
-    .filter(function(muc) {
-      return muc.noi_dung;
-    });
-}
-
 function layNgonNgu(value) {
   return value === "en" ? "en" : "vi";
 }
@@ -430,8 +458,8 @@ async function soanJD(dotTuyen, yTuong, hoiDap, ngonNgu) {
   const cheDoSua = hoiDap.some((muc) => muc && muc.ma === "__sua_jd");
   const system = `Bạn là chuyên gia tuyển dụng nhân sự. ${cheDoSua ? "ĐANG Ở CHẾ ĐỘ CHỈNH SỬA JD ĐÃ CÓ: đọc kỹ JD hiện tại và yêu cầu chỉnh sửa; chỉ thay đổi phần được yêu cầu, giữ nguyên các phần còn lại, không tự ý đổi địa điểm, hình thức, lương, kỹ năng hoặc tiêu chí không liên quan. Nếu một trường không cần sửa, hãy sao chép nguyên giá trị từ JD hiện tại. " : "Hãy soạn bản nháp JD hoàn chỉnh từ ý tưởng của người dùng và các câu trả lời làm rõ, đồng thời đề xuất bộ tiêu chí chấm điểm (rubric) suy ra từ JD."}
 Chỉ trả về một đối tượng JSON, không kèm giải thích, theo dạng:
-{"tieu_de":"...","bo_phan":"...","dia_diem":"tên tỉnh/thành hoặc chuỗi rỗng","loai_hinh":"Toàn thời gian/Bán thời gian/Thực tập/Hợp đồng hoặc chuỗi rỗng","muc_luong":"chỉ ghi khi có thông tin, nếu không thì chuỗi rỗng","ky_nang":"danh sách kỹ năng, nếu không xác định được thì chuỗi rỗng","gioi_thieu":"...","mo_ta_cong_viec":"...","yeu_cau_bat_buoc":"...","yeu_cau_uu_tien":"...","quyen_loi":"...","tieu_chi":[{"ten":"...","mo_ta":"...","trong_so":30}]}
-Quy tắc: toàn bộ nội dung viết bằng ${tiengAnh ? "tiếng Anh" : "tiếng Việt"}; tieu_de tối đa 120 ký tự; tự trích xuất dia_diem nếu ý tưởng/câu trả lời có nêu tỉnh thành, nếu không thì chuỗi rỗng; nếu có từ part-time/bán thời gian thì loai_hinh phải là "Bán thời gian", nếu có full-time/toàn thời gian thì là "Toàn thời gian", nếu không rõ thì chuỗi rỗng; chỉ điền muc_luong khi có thông tin lương, không suy đoán; ky_nang là danh sách kỹ năng thực sự được yêu cầu; bo_phan chỉ điền nếu ngữ cảnh có căn cứ; gioi_thieu là một đoạn văn ngắn; mo_ta_cong_viec, yeu_cau_bat_buoc, yeu_cau_uu_tien, quyen_loi là văn bản thuần, mỗi ý một dòng bắt đầu bằng "- ", không dùng markdown khác; yêu cầu bắt buộc và ưu tiên phải khớp câu trả lời của người dùng; chỉ nêu mức lương nếu người dùng đã cung cấp, không bịa thông tin công ty; tieu_chi gồm 5 đến 7 mục, trong_so là số nguyên có tổng đúng 100, mô tả tối đa 160 ký tự và đánh giá được từ CV hoặc phỏng vấn, kỹ năng bắt buộc có trọng số cao hơn. ${LUU_Y}`;
+{"tieu_de":"...","bo_phan":"...","dia_diem":"tên tỉnh/thành hoặc chuỗi rỗng","loai_hinh":"Toàn thời gian/Bán thời gian/Thực tập/Hợp đồng hoặc chuỗi rỗng","muc_luong":"chỉ ghi khi có thông tin, nếu không thì chuỗi rỗng","ky_nang":"danh sách kỹ năng, nếu không xác định được thì chuỗi rỗng","gioi_thieu":"...","mo_ta_cong_viec":"...","yeu_cau_bat_buoc":"...","yeu_cau_uu_tien":"...","quyen_loi":"...","tieu_chi":[{"ten":"...","trong_so":30}]}
+Quy tắc: toàn bộ nội dung viết bằng ${tiengAnh ? "tiếng Anh" : "tiếng Việt"}; tieu_de tối đa 120 ký tự; tự trích xuất dia_diem nếu ý tưởng/câu trả lời có nêu tỉnh thành, nếu không thì chuỗi rỗng; nếu có từ part-time/bán thời gian thì loai_hinh phải là "Bán thời gian", nếu có full-time/toàn thời gian thì là "Toàn thời gian", nếu không rõ thì chuỗi rỗng; chỉ điền muc_luong khi có thông tin lương, không suy đoán; ky_nang là danh sách kỹ năng thực sự được yêu cầu; bo_phan chỉ điền nếu ngữ cảnh có căn cứ; gioi_thieu là một đoạn văn ngắn; mo_ta_cong_viec, yeu_cau_bat_buoc, yeu_cau_uu_tien, quyen_loi là văn bản thuần, mỗi ý một dòng bắt đầu bằng "- ", không dùng markdown khác; yêu cầu bắt buộc và ưu tiên phải khớp câu trả lời của người dùng; chỉ nêu mức lương nếu người dùng đã cung cấp, không bịa thông tin công ty; tieu_chi gồm 5 đến 7 mục (chỉ có tên và trọng số, không kèm mô tả), trong_so là số nguyên có tổng đúng 100, mỗi tiêu chí đánh giá được từ CV hoặc phỏng vấn, kỹ năng bắt buộc có trọng số cao hơn. ${LUU_Y}`;
 
   const dsHoiDap = hoiDap
     .filter(function(muc) {
@@ -477,12 +505,6 @@ ${dsHoiDap || "người dùng bỏ qua phần làm rõ"}
 
 module.exports = {
   goiAI,
-  goiGemini,
-  goiChatbotOpenAI,
   taoCauHoi,
   soanJD,
-  lamSachTieuChi,
-  lamSachHoiDap,
-  layNgonNgu,
-  chuoi,
 };
