@@ -15,7 +15,12 @@ async function layOcrWorker() {
       : path.join(os.homedir(), ".cache");
     const cachePath = path.join(cacheRoot, "tuyendung-ai", "tesseract");
     fs.mkdirSync(cachePath, { recursive: true });
-    ocrWorkerPromise = createWorker("vie+eng", undefined, { cachePath }).catch((error) => {
+    ocrWorkerPromise = createWorker("vie+eng", undefined, { cachePath }).then(async (worker) => {
+      // Chế độ đọc chữ rời rạc (PSM 11): CV thường chia nhiều cột, có nền màu và chữ to ở tiêu đề;
+      // chế độ tự chia trang mặc định hay bỏ sót cả dòng (ví dụ phần tên bị ngắt xuống dòng, số điện thoại).
+      await worker.setParameters({ tessedit_pageseg_mode: "11" });
+      return worker;
+    }).catch((error) => {
       // Khởi tạo OCR lỗi (mạng, dữ liệu ngôn ngữ...) thì lần sau thử lại, không giữ lỗi đến khi khởi động lại.
       ocrWorkerPromise = null;
       throw error;
@@ -116,7 +121,7 @@ async function trichXuatPdfScanBangOCR(buffer) {
       const context = canvas.getContext("2d");
       await page.render({ canvasContext: context, viewport }).promise;
       const result = await worker.recognize(canvas.toBuffer("image/png"));
-      const text = String(result?.data?.text || "").trim();
+      const text = String(result?.data?.text || "").replace(/\n\s*\n/g, "\n").trim();
       if (text) pages.push(text);
     }
   } finally {
@@ -125,7 +130,60 @@ async function trichXuatPdfScanBangOCR(buffer) {
   return pages.join("\n\n");
 }
 
-async function trichXuatNoiDungCV(buffer, tenFile, mimeType) {
+// PNG có khối dữ liệu phụ lạ (ví dụ "caBX" – chứng nhận nội dung của ảnh tạo bằng AI) khiến thư viện vẽ
+// không đọc được ảnh: chỉ giữ các khối cần để hiển thị.
+function boKhoiPhuPNG(buffer) {
+  const GIU = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS"]);
+  const phan = [buffer.subarray(0, 8)];
+  let i = 8;
+  while (i + 12 <= buffer.length) {
+    const ket = i + 12 + buffer.readUInt32BE(i);
+    if (ket > buffer.length) break;
+    if (GIU.has(buffer.toString("latin1", i + 4, i + 8))) phan.push(buffer.subarray(i, ket));
+    i = ket;
+  }
+  return Buffer.concat(phan);
+}
+
+// Ảnh CV nhỏ (chữ bé) đọc kém: phóng to để bề ngang khoảng 2000px (tối đa gấp đôi) trước khi OCR.
+// Không đọc được ảnh thì dùng nguyên ảnh gốc.
+async function chuanBiAnhChoOCR(buffer) {
+  try {
+    const { createCanvas, loadImage } = require("@napi-rs/canvas");
+    const img = await loadImage(loaiAnh(buffer) === "image/png" ? boKhoiPhuPNG(buffer) : buffer);
+    const tiLe = Math.min(2, 2000 / img.width);
+    if (!(tiLe > 1.05)) return buffer;
+    const canvas = createCanvas(Math.round(img.width * tiLe), Math.round(img.height * tiLe));
+    const context = canvas.getContext("2d");
+    context.imageSmoothingQuality = "high";
+    context.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toBuffer("image/png");
+  } catch (error) {
+    return buffer;
+  }
+}
+
+// Nhận dạng ảnh theo mấy byte đầu tệp (đuôi .jpg có thể là ảnh PNG và ngược lại).
+function loaiAnh(buffer) {
+  if (buffer?.[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return "image/png";
+  if (buffer?.[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return "image/jpeg";
+  return null;
+}
+
+// Thử đọc chữ bằng AI (docBangAI); lỗi hoặc đọc được quá ít chữ thì trả "" để dùng OCR như cũ.
+async function thuDocBangAI(docBangAI, buffer, mimeType) {
+  if (typeof docBangAI !== "function" || !mimeType) return "";
+  try {
+    const text = String(await docBangAI(buffer, mimeType) || "").trim();
+    return text.length >= 30 ? text : "";
+  } catch (error) {
+    console.error("AI chưa đọc được chữ trong CV, chuyển sang OCR:", error.message || error);
+    return "";
+  }
+}
+
+// docBangAI (tùy chọn): hàm (buffer, mimeType) → chữ, dùng cho CV dạng ảnh và PDF scan trước khi thử OCR.
+async function trichXuatNoiDungCV(buffer, tenFile, mimeType, docBangAI) {
   let extension = path.extname(tenFile || "").toLowerCase();
   if (!extension) {
     const extensionByMime = {
@@ -147,10 +205,13 @@ async function trichXuatNoiDungCV(buffer, tenFile, mimeType) {
       text = "";
     }
     if (String(text || "").trim().length < 30) {
-      try {
-        text = await trichXuatPdfScanBangOCR(buffer);
-      } catch (error) {
-        console.error("Không thể OCR PDF scan:", error.message || error);
+      text = await thuDocBangAI(docBangAI, buffer, "application/pdf");
+      if (!text) {
+        try {
+          text = await trichXuatPdfScanBangOCR(buffer);
+        } catch (error) {
+          console.error("Không thể OCR PDF scan:", error.message || error);
+        }
       }
     }
   } else if (extension === ".docx") {
@@ -165,9 +226,13 @@ async function trichXuatNoiDungCV(buffer, tenFile, mimeType) {
     const document = await extractor.extract(buffer);
     text = document.getBody();
   } else if ([".jpg", ".jpeg", ".png"].includes(extension)) {
-    const worker = await layOcrWorker();
-    const result = await worker.recognize(buffer);
-    text = result.data.text;
+    text = await thuDocBangAI(docBangAI, buffer, loaiAnh(buffer));
+    if (!text) {
+      const worker = await layOcrWorker();
+      const result = await worker.recognize(await chuanBiAnhChoOCR(buffer));
+      // Chế độ chữ rời rạc chèn dòng trống giữa mọi dòng: bỏ bớt cho gọn.
+      text = String(result.data.text || "").replace(/\n\s*\n/g, "\n");
+    }
   } else {
     throw new Error("Định dạng CV không được hỗ trợ để trích xuất nội dung.");
   }
@@ -191,4 +256,30 @@ async function trichXuatNoiDungCV(buffer, tenFile, mimeType) {
   return cleanedText.slice(0, 30000);
 }
 
-module.exports = { trichXuatNoiDungCV };
+// Họ tên lấy từ CV: gộp phần bị ngắt dòng thành một dòng; từ viết IN HOA hoặc viết thường toàn bộ thì viết hoa
+// chữ cái đầu (NGUYỄN VĂN A → Nguyễn Văn A). Từ viết hoa xen kẽ (ví dụ McDonald) giữ nguyên.
+function chuanHoaHoTen(value) {
+  return String(value ?? "").normalize("NFC").replace(/\s+/g, " ").trim()
+    .split(" ")
+    .map((tu) => {
+      const thuong = tu.toLocaleLowerCase("vi");
+      if (tu !== thuong && tu !== tu.toLocaleUpperCase("vi")) return tu;
+      return thuong.charAt(0).toLocaleUpperCase("vi") + thuong.slice(1);
+    })
+    .join(" ")
+    .slice(0, 150);
+}
+
+// Số điện thoại Việt Nam: bỏ dấu cách / chấm / gạch / ngoặc; dạng +84, 84, (+84) 0… đổi về 10 chữ số bắt đầu bằng 0
+// (đúng định dạng form sửa hồ sơ ứng viên yêu cầu).
+// Số không nhận ra (nước ngoài, thiếu số) giữ nguyên để HR tự kiểm tra.
+function chuanHoaSoDienThoai(value) {
+  const raw = String(value ?? "").trim();
+  const gon = raw.replace(/[\s.\-()]/g, "");
+  const dauQuocTe = gon.match(/^\+?840?(\d{9})$/);
+  if (dauQuocTe) return "0" + dauQuocTe[1];
+  if (/^0\d{9}$/.test(gon)) return gon;
+  return raw.slice(0, 30);
+}
+
+module.exports = { trichXuatNoiDungCV, chuanHoaHoTen, chuanHoaSoDienThoai };

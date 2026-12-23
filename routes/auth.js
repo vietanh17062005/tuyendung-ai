@@ -1,8 +1,7 @@
 const express = require("express");
 const db = require("../database/db");
-const { bamMatKhau, soKhopMatKhau } = require("../services/matKhau");
+const { bamMatKhau, soKhopMatKhau, laPhaiDoiMatKhau } = require("../services/matKhau");
 const { taoToken } = require("../middleware/auth");
-const { laPhaiDoiMatKhau } = require("../services/doiMatKhauLanDau");
 
 const router = express.Router();
 

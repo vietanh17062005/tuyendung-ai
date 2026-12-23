@@ -2562,7 +2562,7 @@ body.evaluation-embedded #emailDraftForm .field:has(#emailDraftBody) {
   }
 
   .cv-dot-table tbody tr > td:nth-child(5):not(:empty)::before {
-    content: "Lịch phỏng vấn: ";
+    content: "Thời gian phỏng vấn: ";
     color: var(--gd-subtle);
   }
 
@@ -3552,14 +3552,15 @@ body.evaluation-embedded .modal:not(#feedbackModal) .modal-card .form-actions {
 /* Dòng báo nhỏ tự ẩn (ví dụ "Đã lưu thông tin") */
 .gd-bao-nhanh-khay {
   position: fixed;
-  left: 50%;
+  /* Trải hết bề ngang (chừa lề 16px) rồi canh giữa: tránh khay bị bó còn nửa màn hình làm chữ xuống dòng giữa chừng. */
+  left: 16px;
+  right: 16px;
   bottom: 24px;
   z-index: 10060;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -3580,6 +3581,7 @@ body.evaluation-embedded .modal:not(#feedbackModal) .modal-card .form-actions {
 }
 
 .gd-bao-nhanh.hien { opacity: 1; transform: none; }
+.gd-bao-nhanh > span:last-child { line-height: 1.4; text-wrap: balance; }
 
 .gd-bao-nhanh-icon {
   width: 24px;
@@ -4275,7 +4277,7 @@ body:not(.tc-body) .tab-trang-thai-nut {
 
 /* =========================================================
    Bản mô tả công việc (JD) dùng chung: popup JD trang chủ + popup "Thông tin đợt tuyển dụng"
-   (nội dung do /shared/jd-xem.js tạo)
+   (nội dung do JDXem trong /shared/chung.js tạo)
    ========================================================= */
 /* Ô chữ viết tắt (giống avatar ứng viên) */
 .tc-the-icon {
@@ -4783,6 +4785,14 @@ body:not(.tc-body) .bang-khoi > .khoi-dau {
   font-weight: 500 !important;
 }
 
+/* Ô chỉ xem (Vai trò): không nhận chuột, không hiện con trỏ nhập hay viền focus */
+.shared-account-dialog #sharedInfoRole {
+  pointer-events: none;
+  cursor: default;
+  user-select: none;
+  box-shadow: none !important;
+}
+
 /* Nút con mắt ở ô mật khẩu: luôn hiện; ẩn nút có sẵn của Edge (nút đó tự mất khi rời ô) */
 input::-ms-reveal,
 input::-ms-clear {
@@ -4918,7 +4928,7 @@ body:not(.tc-body) .topbar h1 {
     margin-right: 16px !important;
   }
 
-  /* Chia lại cột bảng CV để "Điểm tương thích", "Ngày hẹn phỏng vấn" nằm trên một dòng */
+  /* Chia lại cột bảng CV để "Điểm tương thích", "Thời gian phỏng vấn" nằm trên một dòng */
   #modal .cv-dot-table th:nth-child(1), #modal .cv-dot-table td:nth-child(1) { width: 5% !important; max-width: 5% !important; }
   #modal .cv-dot-table th:nth-child(2), #modal .cv-dot-table td:nth-child(2) { width: 35% !important; max-width: 35% !important; }
   #modal .cv-dot-table th:nth-child(3), #modal .cv-dot-table td:nth-child(3) { width: 16% !important; max-width: 16% !important; }
@@ -6528,71 +6538,6 @@ body.chi-xem-dot-tuyen #btnXoaDotDaChon {
 }
 
 /* =========================================================
-   MENU "XUẤT FILE" (popup đợt tuyển dụng): chữ 14px như 3 mục menu trái,
-   có biểu tượng Excel / PDF. Biểu tượng vẽ bằng CSS vì bao-cao.js đổi textContent của nút.
-   ========================================================= */
-#hanhDongChiTiet #menuXuatBaoCao {
-  min-width: 168px !important;
-  padding: 6px !important;
-  border: 1px solid var(--gd-line) !important;
-  border-radius: 12px !important;
-  background: #fff !important;
-  box-shadow: var(--gd-shadow-lg) !important;
-}
-
-#hanhDongChiTiet #menuXuatBaoCao button {
-  display: flex !important;
-  align-items: center !important;
-  gap: 10px !important;
-  width: 100% !important;
-  height: auto !important;
-  min-height: 0 !important;
-  padding: 9px 10px !important;
-  border: 0 !important;
-  border-radius: 8px !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: var(--gd-ink-2) !important;
-  font-family: var(--gd-font) !important;
-  font-size: 14px !important;
-  font-weight: 500 !important;
-  line-height: 1.3 !important;
-  letter-spacing: 0 !important;
-  text-align: left !important;
-  white-space: nowrap;
-}
-
-#hanhDongChiTiet #menuXuatBaoCao button:hover:not(:disabled) {
-  background: var(--gd-surface-2) !important;
-  color: var(--gd-ink) !important;
-}
-
-#hanhDongChiTiet #menuXuatBaoCao button:disabled {
-  opacity: .6;
-  cursor: progress;
-}
-
-#hanhDongChiTiet #menuXuatBaoCao button::before {
-  content: "";
-  flex: none;
-  width: 17px;
-  height: 17px;
-  background: currentColor;
-}
-
-#hanhDongChiTiet #menuXuatBaoCao #btnXuatBaoCaoExcel::before {
-  background: #16a34a;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M3 9h18M3 15h18M9 3v18'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M3 9h18M3 15h18M9 3v18'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-#hanhDongChiTiet #menuXuatBaoCao #btnXuatBaoCaoPDF::before {
-  background: #e5484d;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6M16 13H8M16 17H8M10 9H8'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6M16 13H8M16 17H8M10 9H8'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-/* =========================================================
    EMAIL KẾT QUẢ (v4): bên trái thẻ "Thư kết quả" (tem thư, dấu bưu điện,
    kết quả Đậu/Trượt, ứng viên, điểm); bên phải khung soạn thư viền thư máy bay.
    Màu theo kết quả: xanh lá = Đậu, đỏ hồng = Trượt.
@@ -7390,4 +7335,42 @@ body.evaluation-embedded #feedbackModal #interviewReadonly .pv-thong-tin > div:n
   text-overflow: clip;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Chữ "Đang tải…" trong khung nội dung (dùng chung các trang): căn giữa khung, màu chữ phụ */
+.gd-dang-tai {
+  margin: 0;
+  padding: 20px 12px;
+  color: var(--gd-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: center;
+  grid-column: 1 / -1;
+  align-self: center;
+}
+
+/* Dòng trạng thái trong popup tài khoản: lúc đang tải không tô đỏ như báo lỗi */
+.shared-account-message.gd-dang-tai {
+  padding: 0;
+  color: var(--gd-muted);
+}
+
+/* Vòng xoay nhỏ đứng trước chữ "Đang tải…" / "Đang xóa…" (dùng chung các trang) */
+.vong-tai-nho {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-right: 9px;
+  vertical-align: -3px;
+  border: 2px solid #dbe3ef;
+  border-top-color: #5365d8;
+  border-radius: 50%;
+  animation: xoay-vong-tai 0.7s linear infinite;
+}
+
+@keyframes xoay-vong-tai {
+  to {
+    transform: rotate(360deg);
+  }
 }

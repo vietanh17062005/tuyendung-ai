@@ -29,7 +29,6 @@ CREATE TABLE `cv` (
   `duong_dan` varchar(255) DEFAULT NULL,
   `loai_file` varchar(100) NOT NULL,
   `kich_thuoc` int DEFAULT NULL,
-  `noi_dung` text DEFAULT NULL,
   `la_ban_chinh` tinyint(1) DEFAULT '1',
   `ngay_tai_len` date DEFAULT (CURRENT_DATE),
   PRIMARY KEY (`id`) /*T![clustered_index] CLUSTERED */,
@@ -100,9 +99,6 @@ CREATE TABLE `jd` (
   `yeu_cau` text DEFAULT NULL,
   `quyen_loi` text DEFAULT NULL,
   `trang_thai` enum('cho_duyet','da_duyet','tu_choi','huy') NOT NULL DEFAULT 'da_duyet',
-  `nguoi_duyet` int DEFAULT NULL,
-  `nguoi_duyet_id` int DEFAULT NULL,
-  `ngay_duyet` date DEFAULT NULL,
   `tieu_chi` json DEFAULT NULL,
   `ngay_tao` date DEFAULT (CURRENT_DATE),
   `ngay_cap_nhat` date DEFAULT (CURRENT_DATE),
@@ -110,14 +106,11 @@ CREATE TABLE `jd` (
   `dia_diem` varchar(200) DEFAULT NULL,
   `loai_hinh` varchar(50) DEFAULT NULL,
   `muc_luong` varchar(150) DEFAULT NULL,
-  `han_nhan_ho_so` date DEFAULT NULL,
   `ky_nang` text DEFAULT NULL,
   PRIMARY KEY (`id`) /*T![clustered_index] CLUSTERED */,
   KEY `idx_jd_dot_tuyen` (`dot_tuyen_id`),
   KEY `idx_jd_trang_thai` (`trang_thai`),
-  KEY `idx_jd_nguoi_duyet` (`nguoi_duyet_id`),
-  CONSTRAINT `fk_jd_dot_tuyen` FOREIGN KEY (`dot_tuyen_id`) REFERENCES `dot_tuyen` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_jd_nguoi_duyet` FOREIGN KEY (`nguoi_duyet_id`) REFERENCES `nguoi_dung` (`id`) ON DELETE SET NULL
+  CONSTRAINT `fk_jd_dot_tuyen` FOREIGN KEY (`dot_tuyen_id`) REFERENCES `dot_tuyen` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE=1 */;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -254,7 +247,6 @@ CREATE TABLE `quyet_dinh` (
   `dot_tuyen_id` int DEFAULT NULL,
   `nguoi_quyet_dinh_id` int NOT NULL,
   `ket_qua` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `muc_luong` decimal(15,2) DEFAULT NULL,
   `ghi_chu` text COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `email_trang_thai` enum('chua_gui','da_gui','loi') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'chua_gui',
   `email_da_gui_luc` date DEFAULT NULL,
@@ -270,26 +262,6 @@ CREATE TABLE `quyet_dinh` (
   CONSTRAINT `fk_quyet_dinh_nguoi` FOREIGN KEY (`nguoi_quyet_dinh_id`) REFERENCES `nguoi_dung` (`id`),
   CONSTRAINT `fk_quyet_dinh_ung_vien` FOREIGN KEY (`ung_vien_id`) REFERENCES `ung_vien` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci /*T![auto_id_cache] AUTO_ID_CACHE=1 */;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Table structure for table `thong_bao`
---
-
-DROP TABLE IF EXISTS `thong_bao`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `thong_bao` (
-  `id` int NOT NULL AUTO_INCREMENT,
-  `nguoi_dung_id` int NOT NULL,
-  `tieu_de` varchar(150) NOT NULL,
-  `noi_dung` text DEFAULT NULL,
-  `loai` varchar(50) DEFAULT NULL,
-  `ngay_tao` date DEFAULT (CURRENT_DATE),
-  PRIMARY KEY (`id`) /*T![clustered_index] CLUSTERED */,
-  KEY `idx_thong_bao_nguoi_dung` (`nguoi_dung_id`),
-  CONSTRAINT `fk_thong_bao_nguoi_dung` FOREIGN KEY (`nguoi_dung_id`) REFERENCES `nguoi_dung` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE=1 */;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -327,9 +299,6 @@ CREATE TABLE `ung_vien` (
   `ho_ten` varchar(150) NOT NULL,
   `email` varchar(150) DEFAULT NULL,
   `so_dien_thoai` varchar(30) DEFAULT NULL,
-  `dia_chi` varchar(255) DEFAULT NULL,
-  `linkedin` varchar(255) DEFAULT NULL,
-  `github` varchar(255) DEFAULT NULL,
   `trang_thai` varchar(30) DEFAULT NULL,
   `ngay_tao` date DEFAULT (CURRENT_DATE),
   `ngay_cap_nhat` date DEFAULT (CURRENT_DATE),
@@ -356,4 +325,4 @@ CREATE TABLE `ung_vien` (
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-12-18 11:47:34
+-- Dump completed on 2026-12-23 10:11:54

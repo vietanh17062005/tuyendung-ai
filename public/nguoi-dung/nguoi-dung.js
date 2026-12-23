@@ -2,7 +2,7 @@ const token = localStorage.getItem("token");
 const nguoiDungJSON = localStorage.getItem("nguoi_dung");
 
 if (!token || !nguoiDungJSON) {
-  window.location.href = "/?dang-nhap=1";
+  window.phienDangNhap.veDangNhap();
 }
 
 let nguoiDung = null;
@@ -13,7 +13,7 @@ try {
   localStorage.removeItem("token");
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/?dang-nhap=1";
+  window.phienDangNhap.veDangNhap();
 }
 
 /* Chỉ Admin được vào */
@@ -94,7 +94,7 @@ async function layDanhSachNguoiDung() {
       localStorage.removeItem("token");
       localStorage.removeItem("nguoi_dung");
 
-      window.location.href = "/?dang-nhap=1";
+      window.phienDangNhap.veDangNhap();
 
       return;
     }
@@ -108,6 +108,7 @@ async function layDanhSachNguoiDung() {
     const data = await response.json();
 
     if (!response.ok) {
+      baoLoiTaiDanhSach();
       alert(data.message || "Không lấy được danh sách người dùng.");
 
       return;
@@ -119,8 +120,14 @@ async function layDanhSachNguoiDung() {
   } catch (error) {
     console.error(error);
 
+    baoLoiTaiDanhSach();
     alert("Không thể kết nối đến máy chủ.");
   }
+}
+
+// Lần tải đầu bị lỗi: dòng "Đang tải…" đổi thành câu báo lỗi.
+function baoLoiTaiDanhSach() {
+  danhSachNguoiDung.querySelector(".dong-dang-tai td")?.replaceChildren("Không tải được danh sách tài khoản. Vui lòng tải lại trang.");
 }
 
 /* Hiển thị */

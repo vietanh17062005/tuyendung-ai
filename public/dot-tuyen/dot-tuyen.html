@@ -9,12 +9,12 @@
   <title>Quản lý tuyển dụng – TuyenCV</title>
   <link rel="icon" type="image/png" href="/shared/favicon.png">
 
-  <link rel="stylesheet" href="/dot-tuyen/dot-tuyen.css?v=20261218w" />
+  <link rel="stylesheet" href="/dot-tuyen/dot-tuyen.css?v=20261223s" />
 
-  <link rel="stylesheet" href="/shared/chung.css?v=20261218w">
+  <link rel="stylesheet" href="/shared/chung.css?v=20261223s">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="/shared/giao-dien.css?v=20261218w">
+  <link rel="stylesheet" href="/shared/giao-dien.css?v=20261223s">
 </head>
 
 <body>
@@ -157,11 +157,7 @@
         <div class="chi-tiet-actions" id="hanhDongChiTiet" hidden>
           <button type="button" class="btn-trang-thai-dot" id="btnDoiTrangThaiDot">Đang tuyển</button>
           <div class="bao-cao-dropdown bao-cao-dropdown-header">
-            <button type="button" class="btn-mo-xuat" id="btnMoMenuXuat" aria-expanded="false">⇩ Xuất file ▾</button>
-            <div class="bao-cao-menu-xuat" id="menuXuatBaoCao" hidden>
-              <button type="button" class="btn-xuat-excel" id="btnXuatBaoCaoExcel">Xuất Excel</button>
-              <button type="button" class="btn-xuat-pdf" id="btnXuatBaoCaoPDF">Xuất PDF</button>
-            </div>
+            <button type="button" class="btn-mo-xuat" id="btnXuatBaoCaoPDF">⇩ Xuất PDF</button>
           </div>
           <button type="button" class="btn-huy" id="btnSuaTrongXem">Sửa</button>
           <button type="button" class="btn-xoa-chi-tiet" id="btnXoaTrongXem">Xóa</button>
@@ -615,7 +611,7 @@
     <div id="formNotice" class="notice" hidden></div>
     <form id="feedbackForm">
       <div class="field">
-        <div id="interviewReadonly" class="interview-readonly">Đang tải</div>
+        <div id="interviewReadonly" class="interview-readonly"><p class="gd-dang-tai">Đang tải lịch phỏng vấn...</p></div>
         <select id="phong_van_id" required hidden aria-hidden="true"><option value="">Đang tải</option></select>
       </div>
       <h3 class="pv-muc-tieu-de">Chấm điểm theo tiêu chí</h3>
@@ -642,12 +638,9 @@
 <div class="modal" id="decisionModal" aria-hidden="true"><div class="modal-card compact"><div class="modal-head"><div><h2>Quyết định cuối cùng</h2><p>Dành cho Manager/Leader hoặc Admin.</p></div><button class="icon-btn" data-close="decisionModal" aria-label="Đóng">×</button></div><div id="decisionNotice" class="notice" hidden></div><form id="decisionForm"><input id="decisionScheduleId" type="hidden"><div class="field"><label for="decisionResult">Kết quả *</label><select id="decisionResult" required><option value="dat">Đậu</option><option value="rot">Trượt</option></select></div><div class="field"><label for="decisionNote">Ghi chú gửi ứng viên (nếu có)</label><textarea id="decisionNote" rows="4" maxlength="5000" placeholder="Thông tin bổ sung trong email kết quả..."></textarea></div><div class="form-actions"><button type="button" class="btn" data-close="decisionModal">Hủy</button><button class="btn primary" type="submit">Lưu quyết định</button></div></form></div></div>
 <div class="modal" id="criteriaModal" aria-hidden="true"><div class="modal-card criteria-editor"><div class="modal-head"><div><h2 id="criteriaTitle">Xem và sửa tiêu chí đánh giá</h2><p>Quản lý toàn bộ tiêu chí trong một biểu mẫu. Tổng trọng số các tiêu chí đang dùng phải bằng 100%.</p></div><button class="icon-btn" data-close="criteriaModal" aria-label="Đóng">×</button></div><div id="criteriaNotice" class="notice" hidden></div><div class="field"><label for="editorCampaign">Đợt tuyển dụng đang chỉnh sửa</label><select id="editorCampaign" required></select></div><form id="criteriaForm"><div class="criteria-editor-head"><span>Tiêu chí đánh giá</span><span>Trọng số</span><span>Điểm tối đa</span><span>Trạng thái</span></div><div id="criteriaEditorList"></div><div class="criteria-editor-footer"><span id="criteriaWeightTotal">Tổng trọng số: 0%</span><button type="button" class="btn" id="btnAddCriterion">+ Thêm tiêu chí</button></div><div class="form-actions"><button type="button" class="btn" data-close="criteriaModal">Hủy</button><button class="btn primary" type="submit">Lưu cấu hình</button></div></form></div></div>
 </template>
-  <script src="/shared/chung.js?v=20261218w"></script>
-  <script src="/shared/jd-xem.js?v=20261218w"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <script src="/dot-tuyen/ung-vien.js?v=20261218w"></script>
-  <script src="/dot-tuyen/bao-cao.js?v=20261218w"></script>
-  <script src="/dot-tuyen/dot-tuyen.js?v=20261218w"></script>
+  <script src="/shared/chung.js?v=20261223s"></script>
+  <script src="/dot-tuyen/ung-vien.js?v=20261223s"></script>
+  <script src="/dot-tuyen/dot-tuyen.js?v=20261223s"></script>
   </body>
 
 </html>

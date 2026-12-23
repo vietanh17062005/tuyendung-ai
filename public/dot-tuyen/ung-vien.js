@@ -113,7 +113,7 @@ async function guiUploadCVTheoDot(event) {
     });
     const result = await response.json().catch(() => ({}));
     if (state.cancelRequested) return;
-    if (response.status === 401) { window.location.href = "/?dang-nhap=1"; return; }
+    if (response.status === 401) { window.phienDangNhap.veDangNhap(); return; }
     if (!response.ok) throw new Error(result.message || `Lỗi máy chủ (${response.status})`);
     const candidates = Array.isArray(result.candidates) ? result.candidates : [];
     state.candidates = candidates;
@@ -240,7 +240,7 @@ async function moKhungDanhGiaNhanh(resolvedId, moEmail = false, xemKetQua = fals
   dialog.querySelector(".modal-danh-gia-nhanh-head strong").textContent = tieuDe;
   dialog.querySelector("[role=dialog]")?.setAttribute("aria-label", tieuDe);
   const bootstrap = `<script>window.__scorecardEmbedded = true; window.__scorecardScheduleId = ${JSON.stringify(Number(resolvedId))}; window.__scorecardParentOrigin = ${JSON.stringify(window.location.origin)}; window.__scorecardMoEmail = ${moEmail ? "true" : "false"};${moEmail ? " document.body.classList.add('chi-gui-email');" : ""}</script>`;
-  frame.srcdoc = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Đánh giá phỏng vấn</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet"><style>${styles}</style><link rel="stylesheet" href="/shared/chung.css?v=20261218w"><link rel="stylesheet" href="/shared/giao-dien.css?v=20261218w"></head><body class="evaluation-embedded">${bootstrap}${template.innerHTML}<script>window.parent.initScorecardEmbed(window);</script></body></html>`;
+  frame.srcdoc = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Đánh giá phỏng vấn</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet"><style>${styles}</style><link rel="stylesheet" href="/shared/chung.css?v=20261223s"><link rel="stylesheet" href="/shared/giao-dien.css?v=20261223s"></head><body class="evaluation-embedded">${bootstrap}${template.innerHTML}<script>window.parent.initScorecardEmbed(window);</script></body></html>`;
   dialog.classList.add("show");
   dialog.setAttribute("aria-hidden", "false");
 }
@@ -269,7 +269,7 @@ async function taiCVTheoDot(dot) {
     heading.appendChild(addCv);
   }
   section.appendChild(heading);
-  const loading = document.createElement("p"); loading.textContent = "Đang tải danh sách CV..."; section.appendChild(loading);
+  section.appendChild(taoChuDangTai("Đang tải danh sách CV..."));
   try {
     let result;
     try {
@@ -290,7 +290,7 @@ async function taiCVTheoDot(dot) {
     section.appendChild(rankingControls);
     const table = document.createElement("div"); table.className = "cv-dot-table-wrap";
     const tableEl = document.createElement("table"); tableEl.className = "cv-dot-table";
-    tableEl.innerHTML = "<thead><tr><th>STT</th><th>Ứng viên</th><th>Điểm tương thích</th><th>Trạng thái</th><th>Ngày hẹn phỏng vấn</th><th>Thao tác</th></tr></thead>";
+    tableEl.innerHTML = "<thead><tr><th>STT</th><th>Ứng viên</th><th>Điểm tương thích</th><th>Trạng thái</th><th>Thời gian phỏng vấn</th><th>Thao tác</th></tr></thead>";
     const tbody = document.createElement("tbody");
     candidates.forEach((candidate, index) => {
       const tr = document.createElement("tr");
@@ -495,7 +495,7 @@ async function taiCVTheoDot(dot) {
         const { modal } = taoModalCV(candidate.ho_ten ? `Hồ sơ ứng viên · ${candidate.ho_ten}` : "Hồ sơ ứng viên", "cv-dot-modal-ai-review");
         const content = document.createElement("div");
         content.className = "cv-dot-review-content";
-        content.textContent = "Đang tải CV và kết quả phân tích...";
+        content.appendChild(taoChuDangTai("Đang tải CV và kết quả phân tích..."));
         modal.appendChild(content);
         hienThiChiTietUngVien(content, candidate, dot).catch(error => {
           content.textContent = error.message || "Không tải được CV và kết quả đánh giá.";
@@ -558,6 +558,12 @@ function ganDongMenuCV() {
   });
 }
 
+// Chữ "Đang tải…" căn giữa khung chứa (kiểu .gd-dang-tai trong giao-dien.css); bị thay khi nội dung tải xong.
+function taoChuDangTai(chu) {
+  const p = document.createElement("p"); p.className = "gd-dang-tai"; p.textContent = chu;
+  return p;
+}
+
 async function hienThiChiTietUngVien(container, candidate, dot) {
   container.replaceChildren();
   const panel = document.createElement("div"); panel.className = "cv-dot-candidate-detail";
@@ -569,12 +575,12 @@ async function hienThiChiTietUngVien(container, candidate, dot) {
   const cvTitle = document.createElement("h4"); cvTitle.textContent = "CV ứng viên";
   const reanalyzeButton = document.createElement("button"); reanalyzeButton.type = "button"; reanalyzeButton.className = "cv-dot-reanalyze-button"; reanalyzeButton.textContent = "Phân tích lại"; reanalyzeButton.hidden = true;
   cvTitleRow.append(cvTitle, reanalyzeButton); cvSection.appendChild(cvTitleRow);
-  const cvContent = document.createElement("div"); cvContent.className = "cv-dot-inline-preview"; cvContent.textContent = "Đang tải tệp CV..."; cvSection.appendChild(cvContent); panel.appendChild(cvSection);
+  const cvContent = document.createElement("div"); cvContent.className = "cv-dot-inline-preview"; cvContent.appendChild(taoChuDangTai("Đang tải tệp CV...")); cvSection.appendChild(cvContent); panel.appendChild(cvSection);
   const analysisSection = document.createElement("section"); analysisSection.className = "cv-dot-detail-section cv-dot-ai-section";
   const analysisHeader = document.createElement("div"); analysisHeader.className = "cv-dot-analysis-header";
   const analysisTitle = document.createElement("h4"); analysisTitle.textContent = "Phân tích và đánh giá"; analysisHeader.appendChild(analysisTitle);
   const editButton = document.createElement("button"); editButton.type = "button"; editButton.className = "cv-dot-edit-ai-button"; editButton.textContent = "Sửa"; analysisSection.appendChild(analysisHeader);
-  const analysisContent = document.createElement("div"); analysisContent.className = "cv-dot-ai-detail"; analysisContent.textContent = "Đang tải kết quả phân tích..."; analysisSection.appendChild(analysisContent); panel.appendChild(analysisSection);
+  const analysisContent = document.createElement("div"); analysisContent.className = "cv-dot-ai-detail"; analysisContent.appendChild(taoChuDangTai("Đang tải kết quả phân tích...")); analysisSection.appendChild(analysisContent); panel.appendChild(analysisSection);
   container.appendChild(panel);
   let detail = null;
   let detailLoadError = null;
@@ -1477,7 +1483,7 @@ async function moPopupUngVienChoTongQuan({ dot, ung_vien: ungVienId, xem }) {
 
 async function layCSSScorecard() {
   if (!scorecardCssPromise) {
-    scorecardCssPromise = fetch('/dot-tuyen/dot-tuyen.css?v=20261218w-scorecard')
+    scorecardCssPromise = fetch('/dot-tuyen/dot-tuyen.css?v=20261223s-scorecard')
       .then(response => {
         if (!response.ok) throw new Error('Không tải được kiểu dáng biểu mẫu đánh giá.');
         return response.text();

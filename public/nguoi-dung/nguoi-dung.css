@@ -1081,3 +1081,21 @@ td.cot-stt {
     justify-content: center;
   }
 }
+
+/* Dòng "Đang tải danh sách tài khoản…" khi mới mở trang: căn giữa bảng */
+body:not(.tc-body) #danhSachNguoiDung > tr.dong-dang-tai > td {
+  padding: 30px 16px !important;
+  color: #6b7489;
+  text-align: center !important;
+}
+
+@media (max-width: 750px) {
+  body:not(.tc-body) #danhSachNguoiDung > tr.dong-dang-tai {
+    display: block !important;
+    padding: 0 !important;
+  }
+
+  body:not(.tc-body) #danhSachNguoiDung > tr.dong-dang-tai > td {
+    display: block !important;
+  }
+}

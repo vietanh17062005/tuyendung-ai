@@ -8,9 +8,11 @@ const app = express();
 
 app.use(cors());
 app.use(express.json({ limit: "5mb" }));
-// Trang đăng nhập riêng đã bỏ: đăng nhập bằng popup ở trang chủ (/?dang-nhap=1 tự mở popup).
+// Trang đăng nhập riêng đã bỏ: đăng nhập bằng popup ở trang chủ. /login chuyển về "/" (không thêm đuôi),
+// cookie ngắn hạn "tcv_mo_dang_nhap" báo trang chủ mở sẵn popup. Dùng 302 để trình duyệt không ghi nhớ chuyển hướng.
 app.get(/^\/login(\/.*)?$/, function(req, res) {
-  res.redirect(301, "/?dang-nhap=1");
+  res.cookie("tcv_mo_dang_nhap", "1", { maxAge: 60 * 1000, path: "/", sameSite: "lax", secure: req.secure });
+  res.redirect(302, "/");
 });
 // Đường dẫn gọn, không đuôi .html: /trang-chu/trang-chu.html → /, /dashboard/dashboard.html → /dashboard/ ...
 app.get(["/trang-chu", "/trang-chu/", "/index.html", /^\/([a-z-]+)\/\1\.html$/], function(req, res, next) {

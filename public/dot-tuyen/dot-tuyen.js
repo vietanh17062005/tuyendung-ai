@@ -328,7 +328,7 @@ async function taiDuLieu() {
       error.message.toLowerCase().includes("chưa đăng nhập")
     ) {
       alert("Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.");
-      window.location.href = "/?dang-nhap=1";
+      window.phienDangNhap.veDangNhap();
       return;
     }
 
@@ -870,7 +870,7 @@ function chonJDChinh(item) {
   )[0] || null;
 }
 
-// Nội dung xem: ô tóm tắt + các mục JD, dùng chung giao diện với popup JD ở trang chủ (/shared/jd-xem.js).
+// Nội dung xem: ô tóm tắt + các mục JD, dùng chung giao diện với popup JD ở trang chủ (JDXem trong /shared/chung.js).
 function hienThiThongTinJD(item) {
   const container = $("jdThongTinNoiDung");
   const jd = chonJDChinh(item);
@@ -2193,22 +2193,7 @@ function ganSuKien() {
 document.addEventListener("DOMContentLoaded", async () => {
   sapXepTinhThanhAZ();
   ganSuKien();
-  $("btnMoMenuXuat")?.addEventListener("click", () => {
-    const menu = $("menuXuatBaoCao");
-    if (!menu) return;
-    menu.hidden = !menu.hidden;
-    $("btnMoMenuXuat").setAttribute("aria-expanded", String(!menu.hidden));
-  });
-  document.addEventListener("click", (event) => {
-    const menu = $("menuXuatBaoCao");
-    const trigger = $("btnMoMenuXuat");
-    if (menu && trigger && !menu.contains(event.target) && !trigger.contains(event.target)) {
-      menu.hidden = true;
-      trigger.setAttribute("aria-expanded", "false");
-    }
-  });
-  $("btnXuatBaoCaoExcel")?.addEventListener("click", () => { $("menuXuatBaoCao").hidden = true; xuatBaoCaoDot("excel"); });
-  $("btnXuatBaoCaoPDF")?.addEventListener("click", () => { $("menuXuatBaoCao").hidden = true; xuatBaoCaoDot("pdf"); });
+  $("btnXuatBaoCaoPDF")?.addEventListener("click", () => xuatBaoCaoDot());
 
   const modalDanhGiaNhanh = $("modalDanhGiaNhanh");
   const iframeDanhGiaNhanh = $("iframeDanhGiaNhanh");
@@ -2260,8 +2245,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   if (!layToken()) {
-    alert("Vui lòng đăng nhập.");
-    window.location.href = "/?dang-nhap=1";
+    window.phienDangNhap.veDangNhap();
     return;
   }
 
@@ -2432,7 +2416,7 @@ window.initScorecardEmbed = function (scorecardWindow) {
   function renderInterviewReadonly(schedule) {
     const box = $('interviewReadonly'); if (!box) return;
     if (!schedule) { box.textContent = 'Chưa chọn lịch phỏng vấn'; return; }
-    const mode = String(schedule.hinh_thuc || '').toLowerCase(); const modeLabel = mode === 'online' || mode.includes('truc_tuyen') || mode.includes('trực tuyến') ? 'Trực tuyến (Online)' : mode === 'offline' || mode.includes('truc_tiep') || mode.includes('trực tiếp') ? 'Trực tiếp (Offline)' : (schedule.hinh_thuc || ''); const items = [['Ứng viên', schedule.ten_ung_vien || ''], ['Đợt tuyển dụng', schedule.ten_dot_tuyen || ''], ['Ngày phỏng vấn', date(schedule.thoi_gian)], ['Hình thức phỏng vấn', modeLabel], ['Địa điểm / Link phỏng vấn', schedule.dia_diem || '']];
+    const mode = String(schedule.hinh_thuc || '').toLowerCase(); const modeLabel = mode === 'online' || mode.includes('truc_tuyen') || mode.includes('trực tuyến') ? 'Trực tuyến (Online)' : mode === 'offline' || mode.includes('truc_tiep') || mode.includes('trực tiếp') ? 'Trực tiếp (Offline)' : (schedule.hinh_thuc || ''); const items = [['Ứng viên', schedule.ten_ung_vien || ''], ['Đợt tuyển dụng', schedule.ten_dot_tuyen || ''], ['Thời gian phỏng vấn', date(schedule.thoi_gian)], ['Hình thức phỏng vấn', modeLabel], ['Địa điểm / Link phỏng vấn', schedule.dia_diem || '']];
     // Thẻ tóm tắt: ứng viên + đợt tuyển ở trên, thời gian / hình thức / địa điểm dạng nhãn thông tin.
     const ten = String(schedule.ten_ung_vien || '').trim();
     const chuCai = ten.split(/\s+/).filter(Boolean).slice(-2).map(w => w[0]).join('').toUpperCase() || 'UV';
@@ -2623,7 +2607,7 @@ window.initScorecardEmbed = function (scorecardWindow) {
       }
     } catch (e) {
       const interviewInfo = $('interviewReadonly');
-      if (interviewInfo?.textContent === 'Đang tải') {
+      if (interviewInfo?.querySelector('.gd-dang-tai')) {
         interviewInfo.textContent = 'Không tải được thông tin lịch phỏng vấn.';
       }
       notice(e.message || 'Không tải được dữ liệu.');
@@ -2722,3 +2706,292 @@ window.initScorecardEmbed = function (scorecardWindow) {
   if (!localStorage.getItem('token') && !window.appToken) { notice('Chưa tìm thấy phiên đăng nhập. Vui lòng đăng nhập lại.'); } else load();
 
 };
+
+/* ================= Xuất báo cáo đợt tuyển dụng ra file PDF (nút "⇩ Xuất PDF") ================= */
+// Dùng chung biến/hàm với dot-tuyen.js (nạp trước dot-tuyen.js).
+
+// Ô chưa có thông tin trong bảng ứng viên của báo cáo (chưa có SĐT / email, chưa phân tích, chưa hẹn): để trống.
+const BAO_CAO_O_TRONG = "";
+
+function baoCaoNgay(value) {
+  if (!value) return "Chưa cập nhật";
+  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : String(value);
+}
+
+function baoCaoDiem(candidate) {
+  const values = [candidate.diem_ai, candidate.diem_ghi_de, candidate.phan_tich?.score?.tong,
+  candidate.phan_tich?.score?.total, candidate.phan_tich?.diem_phu_hop, candidate.phan_tich?.diem];
+  const raw = values.find((value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)));
+  return raw === undefined ? BAO_CAO_O_TRONG : `${Math.round(Number(raw) * 10) / 10}/100`;
+}
+
+// Trạng thái ứng viên trong báo cáo: giống cột "Trạng thái" ở danh sách CV trên web (Đã tuyển / Đã từ chối /
+// Đã phỏng vấn); chưa có kết quả thì theo lịch phỏng vấn: còn lịch là "Đã hẹn", lịch đã hủy hoặc chưa có lịch là "Chưa hẹn".
+function baoCaoTrangThai(candidate) {
+  const trangThai = String(candidate.trang_thai || "").toLowerCase();
+  if (["tu_choi", "tu-choi", "rejected"].includes(trangThai)) return "Đã từ chối";
+  if (["da_tuyen", "hired"].includes(trangThai)) return "Đã tuyển";
+  if (["da_phong_van", "da_phong_van_xong", "interviewed"].includes(trangThai)) return "Đã phỏng vấn";
+  const lich = candidate.bao_cao_lich_pv;
+  return lich?.trang_thai === "Đã hẹn" || [true, 1, "1", "true"].includes(candidate.co_lich_phong_van) ? "Đã hẹn" : "Chưa hẹn";
+}
+
+function baoCaoSoDienThoai(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return BAO_CAO_O_TRONG;
+  const digits = raw.replace(/\D/g, "");
+  // Định dạng số di động Việt Nam 10 chữ số: 0xxx.xxx.xxx.
+  if (digits.length === 10 && digits.startsWith("0")) return `${digits.slice(0, 4)}.${digits.slice(4, 7)}.${digits.slice(7)}`;
+  return raw;
+}
+
+async function layDuLieuBaoCao(item) {
+  const dot = item?.dot || item;
+  if (!dot?.id) throw new Error("Không xác định được đợt tuyển dụng cần xuất báo cáo.");
+  let result;
+  try {
+    result = await api(`${API}/cv/review/candidates?dot_tuyen_id=${encodeURIComponent(dot.id)}`);
+  } catch (_) {
+    result = await api(`${API}/ung-vien?dot_tuyen_id=${encodeURIComponent(dot.id)}`);
+  }
+  const candidates = (Array.isArray(result) ? result : (result?.data || [])).slice();
+  // Lấy lịch phỏng vấn để báo cáo phân biệt lịch đã hẹn và lịch đã hủy.
+  try {
+    const scheduleResult = await api(`${API}/phong-van`);
+    const schedules = Array.isArray(scheduleResult) ? scheduleResult : (scheduleResult?.data || []);
+    candidates.forEach((candidate) => {
+      const candidateSchedules = schedules.filter((schedule) =>
+        Number(schedule.ung_vien_id) === Number(candidate.id) &&
+        (!schedule.dot_tuyen_id || Number(schedule.dot_tuyen_id) === Number(dot.id))
+      ).sort((a, b) => String(b.thoi_gian || b.thoi_gian_phong_van || b.created_at || b.ngay_tao || "")
+        .localeCompare(String(a.thoi_gian || a.thoi_gian_phong_van || a.created_at || a.ngay_tao || "")));
+      const active = candidateSchedules.find((schedule) => !["huy", "da_huy", "cancelled", "canceled"].includes(String(schedule.trang_thai || "").toLowerCase()));
+      const latest = active || candidateSchedules[0] || null;
+      candidate.bao_cao_lich_pv = latest ? {
+        trang_thai: ["huy", "da_huy", "cancelled", "canceled"].includes(String(latest.trang_thai || "").toLowerCase()) ? "Đã hủy" : "Đã hẹn",
+        thoi_gian: latest.thoi_gian || latest.thoi_gian_phong_van || latest.bat_dau || latest.ngay_phong_van || candidate.thoi_gian_phong_van || ""
+      } : null;
+    });
+  } catch (_) {
+    candidates.forEach((candidate) => {
+      candidate.bao_cao_lich_pv = candidate.thoi_gian_phong_van
+        ? { trang_thai: [true, 1, "1", "true"].includes(candidate.co_lich_phong_van) ? "Đã hẹn" : "Chưa hẹn", thoi_gian: candidate.thoi_gian_phong_van }
+        : null;
+    });
+  }
+  const score = (candidate) => {
+    const value = [candidate.diem_ai, candidate.diem_ghi_de, candidate.phan_tich?.score?.tong,
+    candidate.phan_tich?.score?.total, candidate.phan_tich?.diem_phu_hop, candidate.phan_tich?.diem]
+      .find((entry) => entry !== null && entry !== undefined && entry !== "" && Number.isFinite(Number(entry)));
+    return value === undefined ? -1 : Number(value);
+  };
+  candidates.sort((a, b) => score(b) - score(a));
+  const jds = Array.isArray(item?.jds) ? item.jds : (item?.jd ? [item.jd] : (Array.isArray(dot.jds) ? dot.jds : (dot.jd ? [dot.jd] : [])));
+  return { dot, candidates, jds };
+}
+
+// Ngày giờ hẹn phỏng vấn dạng "HH:MM\nDD/MM/YYYY" (giờ Việt Nam).
+function baoCaoNgayHen(value) {
+  if (!value || value === "—") return "—";
+  const raw = String(value).trim();
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+    const date = new Date(raw);
+    if (!Number.isNaN(date.getTime())) {
+      const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+        .formatToParts(date).reduce((out, part) => (out[part.type] = part.value, out), {});
+      return `${p.hour}:${p.minute}\n${p.day}/${p.month}/${p.year}`;
+    }
+  }
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if (match) return match[4] ? `${match[4]}:${match[5]}\n${match[3]}/${match[2]}/${match[1]}` : `${match[3]}/${match[2]}/${match[1]}`;
+  return raw;
+}
+
+// ---- Xuất PDF: tạo file ngay trên trình duyệt rồi tải thẳng về máy (không mở hộp thoại in) ----
+const BAO_CAO_THU_VIEN_PDF = [
+  { src: "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js", integrity: "sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" },
+  { src: "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js", integrity: "sha384-Xl/CUCfJbzsngMp0CFxkmF0VW/8C160IsGujqeQlIhaGxKz2+JsIGORFqtCPeldF" },
+];
+// Font Liberation Serif (cùng kích thước chữ với Times New Roman, đủ dấu tiếng Việt, giấy phép OFL).
+const BAO_CAO_FONT_PDF = { normal: "/shared/fonts/LiberationSerif-Regular.ttf", bold: "/shared/fonts/LiberationSerif-Bold.ttf" };
+let baoCaoNapPDF = null;
+
+function baoCaoNapScript({ src, integrity }) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src; script.integrity = integrity; script.crossOrigin = "anonymous";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Không tải được thư viện xuất PDF. Hãy kiểm tra kết nối mạng rồi thử lại."));
+    document.head.appendChild(script);
+  });
+}
+
+async function baoCaoTaiFont(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Không tải được phông chữ cho file PDF.");
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+function baoCaoChuanBiPDF() {
+  if (!baoCaoNapPDF) {
+    baoCaoNapPDF = (async () => {
+      if (!window.jspdf?.jsPDF) await baoCaoNapScript(BAO_CAO_THU_VIEN_PDF[0]);
+      if (!window.jspdf?.jsPDF?.API?.autoTable) await baoCaoNapScript(BAO_CAO_THU_VIEN_PDF[1]);
+      const [normal, bold] = await Promise.all([baoCaoTaiFont(BAO_CAO_FONT_PDF.normal), baoCaoTaiFont(BAO_CAO_FONT_PDF.bold)]);
+      return { normal, bold };
+    })().catch((error) => { baoCaoNapPDF = null; throw error; });
+  }
+  return baoCaoNapPDF;
+}
+
+async function taoPDFBaoCao(data) {
+  const fonts = await baoCaoChuanBiPDF();
+  const { dot, candidates, jds } = data;
+  // jsPDF không tự ghép dấu: chữ tiếng Việt dạng tổ hợp (NFD, hay gặp khi đọc CV) phải đổi về dạng dựng sẵn.
+  const nfc = (v) => String(v ?? "").normalize("NFC");
+  const tenDot = nfc(dot.ten_dot || dot.ten || `Đợt tuyển dụng #${dot.id}`);
+  const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+  doc.addFileToVFS("LiberationSerif-Regular.ttf", fonts.normal);
+  doc.addFileToVFS("LiberationSerif-Bold.ttf", fonts.bold);
+  doc.addFont("LiberationSerif-Regular.ttf", "BaoCao", "normal");
+  doc.addFont("LiberationSerif-Bold.ttf", "BaoCao", "bold");
+  doc.setProperties({ title: `Báo cáo ${tenDot}` });
+
+  const LE = { top: 12, bottom: 14, left: 11, right: 11 };
+  const pageW = doc.internal.pageSize.getWidth(), pageH = doc.internal.pageSize.getHeight();
+  const w = pageW - LE.left - LE.right;
+  const PT = 0.3528; // 1pt = 0.3528 mm
+  const kieuBang = { font: "BaoCao", textColor: 0, lineColor: 0, lineWidth: 0.2, fillColor: false, overflow: "linebreak" };
+  let y = LE.top;
+  const xuongTrangNeuCan = (h) => { if (y + h > pageH - LE.bottom) { doc.addPage(); y = LE.top; } };
+  const tieuDeMuc = (text) => {
+    xuongTrangNeuCan(12);
+    doc.setFont("BaoCao", "bold"); doc.setFontSize(12);
+    y += 3; doc.text(text, LE.left, y + 12 * PT); y += 12 * PT + 3;
+  };
+
+  // Tiêu đề + gạch chân
+  doc.setFont("BaoCao", "bold"); doc.setFontSize(16);
+  doc.text("BÁO CÁO ĐỢT TUYỂN DỤNG", pageW / 2, y + 16 * PT, { align: "center" });
+  y += 16 * PT + 3;
+  doc.setLineWidth(0.26); doc.line(LE.left, y, pageW - LE.right, y);
+  y += 5;
+
+  // Thông tin chung của đợt
+  const ngayXuat = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+  const thongTin = [["Tên đợt tuyển dụng:", tenDot], ["Ngày bắt đầu:", baoCaoNgay(dot.ngay_bat_dau)], ["Ngày kết thúc:", baoCaoNgay(dot.ngay_ket_thuc)],
+    ["Trạng thái:", laDotDaDong(dot) ? "Đã đóng" : "Đang tuyển"], ["Tổng số ứng viên:", String(candidates.length)],
+    ["Số người đã tuyển:", String(candidates.filter((c) => baoCaoTrangThai(c) === "Đã tuyển").length)], ["Ngày xuất báo cáo:", ngayXuat]];
+  doc.setFontSize(11);
+  const dongCao = 11 * PT * 1.5;
+  thongTin.forEach(([nhan, giaTri], i) => {
+    doc.setFont("BaoCao", "normal");
+    const xNhan = LE.left + 5, xGiaTri = xNhan + doc.getTextWidth(nhan) + 1.5;
+    const dong = doc.splitTextToSize(String(giaTri ?? ""), pageW - LE.right - xGiaTri);
+    xuongTrangNeuCan(dong.length * dongCao);
+    doc.text(`${i + 1}.`, LE.left, y + 11 * PT);
+    doc.text(nhan, xNhan, y + 11 * PT);
+    doc.text(dong, xGiaTri, y + 11 * PT, { lineHeightFactor: 1.5 });
+    y += dong.length * dongCao + 1.2;
+  });
+
+  // 1. Bản mô tả công việc
+  tieuDeMuc("1. Thông tin bản mô tả công việc (JD)");
+  const giaTri = (v) => nfc(v).trim() || "Chưa cập nhật";
+  if (!jds.length) {
+    doc.setFont("BaoCao", "normal"); doc.setFontSize(11);
+    doc.text("Đợt tuyển dụng chưa có bản mô tả công việc.", LE.left, y + 11 * PT); y += 8;
+  }
+  // Giãn dòng trong bảng cho thoáng (autotable đọc hệ số này để tính chiều cao ô).
+  // Lề trên nhỉnh hơn lề dưới để khoảng trắng nhìn cân giữa chữ và đường kẻ.
+  doc.setLineHeightFactor(1.45);
+  jds.forEach((jd) => {
+    const nhan = (text) => ({ content: text, styles: { fontStyle: "bold" } });
+    doc.autoTable({
+      startY: y, margin: LE, theme: "grid", rowPageBreak: "avoid",
+      styles: { ...kieuBang, fontSize: 11, cellPadding: { top: 2.6, bottom: 1.7, left: 2.4, right: 2.4 }, valign: "top" },
+      columnStyles: { 0: { cellWidth: w * 0.2 }, 1: { cellWidth: w * 0.3 }, 2: { cellWidth: w * 0.18 }, 3: { cellWidth: w * 0.32 } },
+      body: [
+        [nhan("Bộ phận"), giaTri(jd.bo_phan), nhan("Địa điểm"), giaTri(jd.dia_diem)],
+        [nhan("Hình thức"), giaTri(jd.loai_hinh), nhan("Mức lương"), giaTri(jd.muc_luong)],
+        [nhan("Kỹ năng"), { content: giaTri(jd.ky_nang), colSpan: 3 }],
+        [nhan("Mô tả công việc"), { content: giaTri(jd.mo_ta), colSpan: 3 }],
+        [nhan("Yêu cầu"), { content: giaTri(jd.yeu_cau), colSpan: 3 }],
+        [nhan("Quyền lợi"), { content: giaTri(jd.quyen_loi), colSpan: 3 }],
+      ],
+    });
+    y = doc.lastAutoTable.finalY + 6;
+  });
+
+  // 2. Danh sách ứng viên (sang trang mới như bản in cũ)
+  doc.addPage(); y = LE.top - 3;
+  tieuDeMuc("2. Danh sách hồ sơ ứng viên");
+  const tiLe = [0.05, 0.16, 0.13, 0.28, 0.11, 0.15, 0.12];
+  const columnStyles = Object.fromEntries(tiLe.map((t, i) => [i, { cellWidth: w * t, halign: [1, 3].includes(i) ? "left" : "center" }]));
+  const body = candidates.length ? candidates.map((c, i) => {
+    const lich = c.bao_cao_lich_pv;
+    const trangThai = baoCaoTrangThai(c);
+    // Người đã tuyển: in đậm trạng thái để dễ nhìn thấy trong danh sách.
+    const oTrangThai = trangThai === "Đã tuyển" ? { content: trangThai, styles: { fontStyle: "bold" } } : trangThai === "Chưa hẹn" ? BAO_CAO_O_TRONG : trangThai;
+    // Thời gian phỏng vấn: lấy lịch còn hiệu lực giống cột "Thời gian phỏng vấn" trên web; lịch đã hủy (chưa đặt lại)
+    // để trống như ứng viên chưa hẹn, không in giờ của buổi đã hủy.
+    const ngayPV = [true, 1, "1", "true"].includes(c.co_lich_phong_van) && c.thoi_gian_phong_van ? baoCaoNgayHen(c.thoi_gian_phong_van)
+      : lich?.trang_thai === "Đã hẹn" ? baoCaoNgayHen(lich.thoi_gian) : BAO_CAO_O_TRONG;
+    return [String(i + 1), nfc(c.ho_ten || "Chưa có tên"), nfc(baoCaoSoDienThoai(c.so_dien_thoai || c.sdt)), nfc(c.email || BAO_CAO_O_TRONG),
+      baoCaoDiem(c), oTrangThai, ngayPV];
+  }) : [[{ content: "Chưa có ứng viên trong đợt tuyển dụng này.", colSpan: 7, styles: { halign: "center" } }]];
+  doc.setLineHeightFactor(1.3);
+  doc.autoTable({
+    startY: y, margin: LE, theme: "grid", rowPageBreak: "avoid",
+    styles: { ...kieuBang, fontSize: 8.6, cellPadding: { top: 1.9, bottom: 1.5, left: 1.6, right: 1.6 }, valign: "middle", minCellHeight: 9 },
+    headStyles: { fontStyle: "bold", halign: "center", valign: "middle", fillColor: false, textColor: 0 },
+    columnStyles,
+    head: [["STT", "Họ và tên", "Số điện thoại", "Email", "Điểm tương thích", "Trạng thái", "Thời gian phỏng vấn"]],
+    body,
+  });
+
+  // Số trang ở chân trang
+  const soTrang = doc.getNumberOfPages();
+  doc.setFont("BaoCao", "normal"); doc.setFontSize(9);
+  for (let i = 1; i <= soTrang; i += 1) {
+    doc.setPage(i);
+    doc.text(`Trang ${i}/${soTrang}`, pageW / 2, pageH - 6, { align: "center" });
+  }
+  return doc;
+}
+
+function tenFileBaoCao(dot, extension) {
+  const base = String(dot?.ten_dot || dot?.ten || `dot-tuyen-${dot?.id || "bao-cao"}`)
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D")
+    .replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "bao-cao-dot-tuyen";
+  return `${base}.${extension}`;
+}
+
+async function xuatBaoCaoDot() {
+  const itemDangXem = window.dotTuyenDangXem;
+  const dotDangXem = itemDangXem?.dot || itemDangXem;
+  if (!dotDangXem?.id) {
+    alert("Vui lòng mở thông tin một đợt tuyển dụng trước khi xuất báo cáo.");
+    return;
+  }
+  const button = $("btnXuatBaoCaoPDF");
+  const buttonText = button.textContent;
+  button.disabled = true;
+  button.textContent = "Đang tạo PDF…";
+  try {
+    const data = await layDuLieuBaoCao(itemDangXem);
+    const doc = await taoPDFBaoCao(data);
+    doc.save(tenFileBaoCao(dotDangXem, "pdf"));
+    window.hopThoai?.nhanh("Đã tải file PDF về máy.");
+  } catch (error) {
+    console.error("Xuất báo cáo thất bại:", error);
+    alert(error.message || "Không thể tạo báo cáo. Vui lòng thử lại.");
+  } finally {
+    button.disabled = false;
+    button.textContent = buttonText;
+  }
+}

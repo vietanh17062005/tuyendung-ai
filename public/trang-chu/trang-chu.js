@@ -244,7 +244,7 @@
   const popupJD = $("popupJD");
   let nutTruocJD = null, yeuCauJD = 0;
 
-  // Phần nội dung (ô tóm tắt + các mục JD) dùng chung với popup ở trang Quản lý tuyển dụng: /shared/jd-xem.js
+  // Phần nội dung (ô tóm tắt + các mục JD) dùng chung với popup ở trang Quản lý tuyển dụng: JDXem trong /shared/chung.js
   function veJD(dot, chiTiet) {
     const jd = chiTiet?.jd || null;
     $("jdViTri").textContent = jd?.tieu_de && boDau(jd.tieu_de) !== boDau(dot.ten_dot) ? `Vị trí: ${jd.tieu_de}` : "";
@@ -320,11 +320,7 @@
       });
       if (!dongY) return;
     }
-    const nguoiDung = nguoiDungDaLuu();
-    const khoa = nguoiDung && (nguoiDung.id || nguoiDung.email);
-    if (khoa) localStorage.removeItem(`lich_su_chat_ai_${khoa}`);
-    localStorage.removeItem("token");
-    localStorage.removeItem("nguoi_dung");
+    window.phienDangNhap.xoa();
     capNhatTaiKhoan();
     $("nutMoDangNhap").focus();
     window.hopThoai?.nhanh("Bạn đã đăng xuất.");
@@ -394,6 +390,7 @@
       }
       // Tài khoản mới: chưa lưu phiên đăng nhập, bắt đổi mật khẩu tạm thời trước.
       if (duLieu.phai_doi_mat_khau) { hienBuocDoiMatKhau(duLieu.token, matKhau.trim()); return; }
+      window.phienDangNhap.batDau();
       localStorage.setItem("token", duLieu.token);
       localStorage.setItem("nguoi_dung", JSON.stringify(duLieu.nguoi_dung));
       const ten = duLieu.nguoi_dung?.ho_ten || duLieu.nguoi_dung?.email || "";
@@ -491,6 +488,7 @@
         return;
       }
       if (!phanHoi.ok || !duLieu.token) { baoLoiDoiMatKhau(duLieu.message || "Không đổi được mật khẩu. Vui lòng thử lại."); return; }
+      window.phienDangNhap.batDau();
       localStorage.setItem("token", duLieu.token);
       localStorage.setItem("nguoi_dung", JSON.stringify(duLieu.nguoi_dung));
       const ten = duLieu.nguoi_dung?.ho_ten || duLieu.nguoi_dung?.email || "";
@@ -505,9 +503,39 @@
     }
   });
 
+  // Hỏi lại máy chủ phiên đã lưu còn dùng được không (tài khoản bị khóa / bị xóa, token không hợp lệ...).
+  // Không còn → xóa phiên, đổi nút "Vào trang quản lý" thành "Đăng nhập" và mở popup đăng nhập.
+  async function kiemTraPhienVoiMayChu() {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    try {
+      const phanHoi = await fetch("/api/tai-khoan", { headers: { Authorization: `Bearer ${token}` } });
+      if (phanHoi.status !== 401) return;
+    } catch { return; }
+    window.phienDangNhap.xoa();
+    capNhatTaiKhoan();
+    moDangNhap();
+  }
+
   /* ---------- Khởi động ---------- */
   capNhatTaiKhoan();
   taiDanhSach();
-  // Mở sẵn popup khi được chuyển tới từ trang khác (ví dụ /?dang-nhap=1).
-  if (new URLSearchParams(window.location.search).get("dang-nhap") === "1" && !nguoiDungDaLuu()) moDangNhap();
+  kiemTraPhienVoiMayChu();
+  // Chưa đăng nhập: mở sẵn popup đăng nhập ở lần đầu vào trang (mỗi lần mở trình duyệt), khi phiên cũ vừa hết
+  // hoặc khi được trang khác chuyển về (cookie ngắn hạn "tcv_mo_dang_nhap"). Đóng popup thì vẫn xem được trang chủ.
+  const DA_MOI_DANG_NHAP = "tcv_da_moi_dang_nhap=1";
+  const duoiCookie = "; path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+  const thamSo = new URLSearchParams(window.location.search);
+  let duocChuyenToi = document.cookie.split("; ").includes("tcv_mo_dang_nhap=1");
+  if (duocChuyenToi) document.cookie = "tcv_mo_dang_nhap=" + duoiCookie + "; max-age=0";
+  // Liên kết cũ còn đuôi "?dang-nhap=1": vẫn mở popup nhưng bỏ đuôi khỏi thanh địa chỉ.
+  if (thamSo.has("dang-nhap")) {
+    duocChuyenToi = duocChuyenToi || thamSo.get("dang-nhap") === "1";
+    thamSo.delete("dang-nhap");
+    history.replaceState(history.state, "", window.location.pathname + (thamSo.toString() ? "?" + thamSo : "") + window.location.hash);
+  }
+  if (!nguoiDungDaLuu() && (duocChuyenToi || window.phienDangNhap.vuaHetPhien || !document.cookie.split("; ").includes(DA_MOI_DANG_NHAP))) {
+    document.cookie = DA_MOI_DANG_NHAP + duoiCookie;
+    moDangNhap();
+  }
 })();

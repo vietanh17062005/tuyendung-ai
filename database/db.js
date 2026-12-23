@@ -20,8 +20,18 @@ const db = mysql.createPool({
   keepAliveInitialDelay: 10000,
 });
 
-db.on("connection", function() {
-  console.log("Đã kết nối tới TiDB Cloud.");
+let daBaoKetNoi = false; // chỉ in thông báo kết nối một lần, không in lại mỗi khi pool mở kết nối mới
+db.on("connection", function(ketNoi) {
+  // Phiên DB mặc định theo múi giờ máy chủ TiDB (UTC) nên NOW(), CURRENT_TIMESTAMP, CURRENT_DATE (cả giá trị mặc định
+  // của cột ngày tạo / ngày sửa) bị chậm 7 tiếng. Đặt phiên về giờ Việt Nam cho khớp với timezone "+07:00" ở trên.
+  // Lệnh này vào hàng đợi đầu tiên của kết nối mới nên chạy trước mọi truy vấn khác.
+  ketNoi.query("SET time_zone = '+07:00'", function(loi) {
+    if (loi) console.error("Không đặt được múi giờ +07:00 cho kết nối DB:", loi.message);
+  });
+  if (!daBaoKetNoi) {
+    daBaoKetNoi = true;
+    console.log("Đã kết nối tới TiDB Cloud.");
+  }
 });
 
 /*

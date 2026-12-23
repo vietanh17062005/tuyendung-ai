@@ -74,7 +74,7 @@
         <form id="sharedInfoForm">
           <label>Họ và tên<input id="sharedInfoName" required maxlength="100"></label>
           <label>Email<input id="sharedInfoEmail" type="email" required maxlength="150"></label>
-          <label>Vai trò<input id="sharedInfoRole" readonly></label>
+          <label>Vai trò<input id="sharedInfoRole" readonly disabled tabindex="-1" aria-readonly="true"></label>
           <p class="shared-account-message" id="sharedInfoMessage" role="status"></p>
           <div class="shared-modal-actions">
             <button type="button" class="shared-modal-cancel">Hủy</button>

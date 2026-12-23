@@ -2,9 +2,8 @@ const express = require("express");
 const db = require("../database/db");
 
 const { kiemTraDangNhap, kiemTraVaiTro, xoaBoNhoTaiKhoan } = require("../middleware/auth");
-const { taoMatKhauNgauNhien, bamMatKhau } = require("../services/matKhau");
+const { taoMatKhauNgauNhien, bamMatKhau, damBaoCotDoiMatKhau, datPhaiDoiMatKhau } = require("../services/matKhau");
 const { guiThuMatKhauMoi } = require("../services/emailPhongVan");
-const { damBaoCotDoiMatKhau, datPhaiDoiMatKhau } = require("../services/doiMatKhauLanDau");
 
 const MAU_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

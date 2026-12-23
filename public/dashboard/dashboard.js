@@ -2,7 +2,7 @@ const token = localStorage.getItem("token");
 const nguoiDungJSON = localStorage.getItem("nguoi_dung");
 
 if (!token || !nguoiDungJSON) {
-  window.location.href = "/?dang-nhap=1";
+  window.phienDangNhap.veDangNhap();
 }
 
 let nguoiDung;
@@ -13,15 +13,18 @@ try {
   localStorage.removeItem("token");
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/?dang-nhap=1";
+  window.phienDangNhap.veDangNhap();
 }
 
 if (!nguoiDung) {
   localStorage.removeItem("token");
   localStorage.removeItem("nguoi_dung");
 
-  window.location.href = "/?dang-nhap=1";
+  window.phienDangNhap.veDangNhap();
 }
+
+// Đang chuyển về trang đăng nhập: dùng đối tượng rỗng để phần còn lại của trang không báo lỗi.
+nguoiDung = nguoiDung || {};
 
 /* DOM */
 
@@ -78,6 +81,7 @@ function moXemLichPhongVan(lichTomTat) {
   document.getElementById("phuDeXemLich").textContent = lichTomTat.ten_ung_vien || "";
   trangThai.textContent = "Đang tải lịch phỏng vấn...";
   trangThai.classList.remove("xem-lich-canh-bao");
+  trangThai.classList.add("gd-dang-tai");
   trangThai.hidden = false;
   chiTiet.hidden = true;
   chiTiet.replaceChildren();
@@ -100,6 +104,7 @@ async function taiChiTietLich(lichTomTat) {
     lich = { ...lichTomTat, ...data };
   } catch (error) {
     console.error(error);
+    trangThai.classList.remove("gd-dang-tai");
     trangThai.textContent = error.message || "Không thể kết nối đến máy chủ.";
     return;
   }
@@ -143,6 +148,7 @@ function hienChiTietLich(lich) {
   const trangThai = document.getElementById("trangThaiXemLich");
   // Người phỏng vấn xem lịch không được giao cho mình: vẫn xem đủ thông tin, kèm lời nhắc.
   const khongDuocPhanCong = lich.duoc_phan_cong === false;
+  trangThai.classList.remove("gd-dang-tai");
   trangThai.textContent = "Bạn không được phân công phỏng vấn ứng viên này.";
   trangThai.classList.toggle("xem-lich-canh-bao", khongDuocPhanCong);
   trangThai.hidden = !khongDuocPhanCong;

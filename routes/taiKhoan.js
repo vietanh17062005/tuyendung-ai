@@ -2,9 +2,8 @@ const express = require("express");
 const db = require("../database/db");
 
 const { kiemTraDangNhap, taoToken, xoaBoNhoTaiKhoan } = require("../middleware/auth");
-const { datPhaiDoiMatKhau } = require("../services/doiMatKhauLanDau");
 
-const { kiemTraMatKhau, bamMatKhau, soKhopMatKhau } = require("../services/matKhau");
+const { kiemTraMatKhau, bamMatKhau, soKhopMatKhau, datPhaiDoiMatKhau } = require("../services/matKhau");
 const router = express.Router();
 
 // Lấy thông tin tài khoản
